@@ -8,6 +8,10 @@
   'use strict';
 
   const IDENTIFIED_SAMPLE_KEY = 'plantWorld_identifiedSample';
+  const IDENTIFIED_RESULTS_KEY = 'plantWorld_identifiedResults';
+  const API_BASE_URL =
+    window.PLANT_WORLD_API_BASE ||
+    (window.location.port === '5000' ? '' : 'http://127.0.0.1:5000');
 
   const previewTitle = document.getElementById('previewTitle');
   const cameraStatusChip = document.getElementById('cameraStatusChip');
@@ -32,6 +36,7 @@
   let activeStream = null;
   let currentSourceMode = 'sample'; // 'sample' | 'camera' | 'captured' | 'uploaded'
   let currentFileName = 'sunflower-preview.jpg';
+  let currentImageBlob = null;
 
   function showBanner(type, message) {
     if (!identifierBanner) return;
@@ -120,6 +125,7 @@
 
     clearBanner();
     stopCameraStream();
+    currentImageBlob = file;
 
     const reader = new FileReader();
     reader.onload = function (event) {
@@ -203,6 +209,13 @@
 
         const dataUrl = captureCanvas.toDataURL('image/jpeg', 0.92);
         previewImage.src = dataUrl;
+        captureCanvas.toBlob(
+          function (blob) {
+            if (blob) currentImageBlob = blob;
+          },
+          'image/jpeg',
+          0.92
+        );
         stopCameraStream();
         currentSourceMode = 'captured';
         currentFileName = 'captured-plant.jpg';
@@ -216,31 +229,157 @@
     });
   }
 
+  function captureFrameToBlob() {
+    return new Promise(function (resolve, reject) {
+      const width = cameraVideo.videoWidth || 960;
+      const height = cameraVideo.videoHeight || 640;
+      captureCanvas.width = width;
+      captureCanvas.height = height;
+      const ctx = captureCanvas.getContext('2d');
+      ctx.drawImage(cameraVideo, 0, 0, width, height);
+
+      const dataUrl = captureCanvas.toDataURL('image/jpeg', 0.92);
+      previewImage.src = dataUrl;
+      currentSourceMode = 'captured';
+      currentFileName = 'captured-plant.jpg';
+
+      captureCanvas.toBlob(
+        function (blob) {
+          if (blob) {
+            currentImageBlob = blob;
+            resolve(blob);
+          } else {
+            reject(new Error('Could not capture image from camera.'));
+          }
+        },
+        'image/jpeg',
+        0.92
+      );
+    });
+  }
+
+  async function getImageBlobForUpload() {
+    if (activeStream && cameraVideo && cameraVideo.readyState >= 2) {
+      const blob = await captureFrameToBlob();
+      stopCameraStream();
+      return blob;
+    }
+
+    if (currentImageBlob instanceof Blob) {
+      return currentImageBlob;
+    }
+
+    const imageSrc = previewImage ? previewImage.getAttribute('src') : 'assets/sunflower-preview.jpg';
+    try {
+      const res = await fetch(imageSrc);
+      if (!res.ok) {
+        throw new Error('Could not load the selected plant image.');
+      }
+      return await res.blob();
+    } catch (_) {
+      throw new Error(
+        'Could not read the preview image. Please upload a photo or open the app via http://127.0.0.1:5000/identifier.html.'
+      );
+    }
+  }
+
+  function createThumbnailDataUrl(imgEl, maxDim) {
+    if (!imgEl || !imgEl.naturalWidth || !imgEl.naturalHeight) return null;
+    const scale = Math.min(1, maxDim / Math.max(imgEl.naturalWidth, imgEl.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(imgEl.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(imgEl.naturalHeight * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(imgEl, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.8);
+  }
+
+  function persistIdentification(results, imageSrc) {
+    const timestamp = new Date().toISOString();
+    const samplePayload = {
+      imageSrc: imageSrc,
+      fileName: currentFileName,
+      sourceMode: currentSourceMode,
+      timestamp: timestamp
+    };
+    const resultsPayload = {
+      results: results,
+      imageSrc: imageSrc,
+      fileName: currentFileName,
+      sourceMode: currentSourceMode,
+      timestamp: timestamp
+    };
+
+    try {
+      localStorage.setItem(IDENTIFIED_SAMPLE_KEY, JSON.stringify(samplePayload));
+      localStorage.setItem(IDENTIFIED_RESULTS_KEY, JSON.stringify(resultsPayload));
+    } catch (_) {
+      // Fallback: shrink image to a lightweight thumbnail so results fit inside localStorage quota
+      const thumbSrc = createThumbnailDataUrl(previewImage, 640);
+      samplePayload.imageSrc = thumbSrc || '';
+      resultsPayload.imageSrc = thumbSrc || '';
+      try {
+        localStorage.setItem(IDENTIFIED_SAMPLE_KEY, JSON.stringify(samplePayload));
+        localStorage.setItem(IDENTIFIED_RESULTS_KEY, JSON.stringify(resultsPayload));
+      } catch (__) {
+        resultsPayload.imageSrc = '';
+        localStorage.setItem(IDENTIFIED_RESULTS_KEY, JSON.stringify(resultsPayload));
+      }
+    }
+  }
+
   // Identify Plant CTA
   if (identifyBtn) {
-    identifyBtn.addEventListener('click', function () {
+    identifyBtn.addEventListener('click', async function () {
       clearBanner();
 
-      const imageSrc = previewImage ? previewImage.getAttribute('src') : 'assets/sunflower-preview.jpg';
-      try {
-        localStorage.setItem(IDENTIFIED_SAMPLE_KEY, JSON.stringify({
-          imageSrc: imageSrc,
-          fileName: currentFileName,
-          sourceMode: currentSourceMode,
-          timestamp: new Date().toISOString()
-        }));
-      } catch (_) {
-        // Ignore storage quota errors for large local images
-      }
-
       if (identifyBtnLabel) {
-        identifyBtnLabel.textContent = 'Analyzing plant...';
+        identifyBtnLabel.textContent = 'Identifying plant...';
       }
       identifyBtn.disabled = true;
 
-      window.setTimeout(function () {
+      try {
+        const imageBlob = await getImageBlobForUpload();
+        const formData = new FormData();
+        formData.append('plant_image', imageBlob, currentFileName || 'plant.jpg');
+
+        let response;
+        try {
+          response = await fetch(API_BASE_URL + '/identify', {
+            method: 'POST',
+            body: formData
+          });
+        } catch (_) {
+          throw new Error(
+            'Could not reach the Plant Identifier API server (' +
+              (API_BASE_URL || window.location.origin) +
+              '). Make sure Flask app.py is running.'
+          );
+        }
+
+        let data = {};
+        try {
+          data = await response.json();
+        } catch (_) {
+          data = {};
+        }
+
+        if (!response.ok || data.error || !Array.isArray(data.results) || data.results.length === 0) {
+          throw new Error(data.error || 'No plant matches found. Please try another photo.');
+        }
+
+        const imageSrc = previewImage ? previewImage.getAttribute('src') : 'assets/sunflower-preview.jpg';
+        persistIdentification(data.results, imageSrc);
         window.location.href = 'results.html';
-      }, 400);
+      } catch (err) {
+        const message = (err && err.message) || 'Plant identification failed. Please try again.';
+
+        showBanner('error', message);
+        if (identifyBtnLabel) {
+          identifyBtnLabel.textContent = 'Identify Plant';
+        }
+        identifyBtn.disabled = false;
+      }
     });
   }
 
