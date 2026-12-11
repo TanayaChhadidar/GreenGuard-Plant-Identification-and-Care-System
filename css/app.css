@@ -1,0 +1,230 @@
+/* ==========================================================================
+   Plant World (GreenGuard) — App Shell & Shared Workspace Styles
+   Shared top navigation, page headers, cards, pills, and layout grids
+   for AI Identifier, Results, My Garden Collection, and Care Reminders.
+   ========================================================================== */
+
+.app-body {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+/* Top Navigation Bar */
+.app-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.app-navbar__inner {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 0 28px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.app-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--green-ink);
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 1.125rem;
+  letter-spacing: -0.01em;
+  flex-shrink: 0;
+}
+
+.app-brand__badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background-color: var(--green-deep);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.app-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.app-nav__link {
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition: background-color 0.16s ease, color 0.16s ease;
+  white-space: nowrap;
+}
+
+.app-nav__link:hover {
+  color: var(--green-deep);
+  background-color: rgba(22, 56, 40, 0.05);
+}
+
+.app-nav__link.is-active {
+  background-color: #e8efe3;
+  color: var(--green-deep);
+  font-weight: 600;
+}
+
+.app-navbar__meta {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* Main Page Container */
+.app-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 22px 28px 26px;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-header {
+  margin-bottom: 18px;
+}
+
+.page-header__eyebrow {
+  margin: 0 0 4px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.page-header__title {
+  margin: 0 0 4px;
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 2.4vw, 2.2rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--green-ink);
+}
+
+.page-header__subtitle {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+/* Shared Surface Cards & Secondary Buttons */
+.surface-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-sm);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--green-ink);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.btn-outline:hover {
+  background-color: var(--bg-input);
+  border-color: #cfd3ca;
+}
+
+.btn-outline:active {
+  transform: translateY(1px);
+}
+
+.btn-outline:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Soft Status Badge */
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background-color: #e9f0e4;
+  color: var(--green-deep);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.status-chip__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #2f7d4d;
+}
+
+.status-chip--muted {
+  background-color: #efeee7;
+  color: var(--text-secondary);
+}
+
+.status-chip--muted .status-chip__dot {
+  background-color: var(--text-muted);
+}
+
+/* Mobile Responsive Navbar */
+@media (max-width: 900px) {
+  .app-navbar__inner {
+    padding: 0 16px;
+    height: auto;
+    min-height: 58px;
+    flex-wrap: wrap;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    gap: 10px;
+  }
+
+  .app-navbar__meta {
+    display: none;
+  }
+
+  .app-nav {
+    width: 100%;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+
+  .app-main {
+    padding: 18px 16px 24px;
+  }
+}

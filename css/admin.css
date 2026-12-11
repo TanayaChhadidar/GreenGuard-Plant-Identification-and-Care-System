@@ -1,0 +1,340 @@
+/* ==========================================================================
+   Plant World (GreenGuard) — Admin Dashboard Screen Styles
+   ========================================================================== */
+
+.admin-layout {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 236px 1fr;
+  background-color: var(--bg-canvas);
+}
+
+/* Left Deep Forest Green Sidebar */
+.admin-sidebar {
+  background-color: var(--green-deep);
+  color: #ffffff;
+  padding: 24px 18px 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+}
+
+.admin-sidebar__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #ffffff;
+  padding: 2px 6px;
+}
+
+.admin-sidebar__section {
+  margin: 24px 6px 10px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--green-sage);
+}
+
+.admin-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-nav__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  font-size: 0.84375rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.78);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.admin-nav__item:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.admin-nav__item.is-active {
+  background-color: rgba(255, 255, 255, 0.13);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.admin-logout-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 13px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.84375rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.admin-logout-btn:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+/* Main Dashboard Area */
+.admin-main {
+  padding: 32px 42px;
+  max-width: 1220px;
+  width: 100%;
+}
+
+.admin-header {
+  margin-bottom: 22px;
+}
+
+.admin-header__eyebrow {
+  margin: 0 0 6px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.admin-header__title {
+  margin: 0 0 6px;
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 2.5vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--green-ink);
+}
+
+.admin-header__subtitle {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+/* 3-Column KPI Grid */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.kpi-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  box-shadow: var(--shadow-card);
+  padding: 18px 20px;
+}
+
+.kpi-card--highlight {
+  background-color: #e7efe0;
+  border-color: #d4e2c9;
+}
+
+.kpi-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.kpi-card__label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--green-muted);
+}
+
+.kpi-card__icon {
+  color: var(--green-muted);
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+.kpi-card__value {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.95rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--green-ink);
+}
+
+/* Login Activity Table Card */
+.activity-card {
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.activity-card__header {
+  padding: 18px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.activity-card__title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.22rem;
+  font-weight: 700;
+  color: var(--green-ink);
+}
+
+.records-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background-color: #e8efe3;
+  color: var(--green-deep);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.activity-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.activity-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.activity-table thead tr {
+  background-color: #e9efe2;
+}
+
+.activity-table th {
+  padding: 11px 22px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--green-muted);
+  white-space: nowrap;
+}
+
+.activity-table td {
+  padding: 14px 22px;
+  font-size: 0.84rem;
+  color: var(--text-primary);
+  border-top: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.activity-table tbody tr {
+  transition: background-color 0.14s ease;
+}
+
+.activity-table tbody tr:hover {
+  background-color: #faf9f4;
+}
+
+.activity-table__name {
+  font-weight: 600;
+  color: var(--green-ink);
+}
+
+.activity-table__id {
+  color: var(--text-secondary);
+}
+
+.activity-table__time {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.role-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: lowercase;
+}
+
+.role-pill--admin {
+  background-color: #e4efe1;
+  color: #215933;
+}
+
+.role-pill--user {
+  background-color: #e7edf3;
+  color: #3d566d;
+}
+
+.role-pill--botanist {
+  background-color: #f3ecd4;
+  color: #71581c;
+}
+
+.activity-card__footer {
+  padding: 12px 22px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 960px) {
+  .admin-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-sidebar {
+    position: static;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    padding: 14px 18px;
+    gap: 16px;
+  }
+
+  .admin-sidebar__section {
+    display: none;
+  }
+
+  .admin-sidebar__top {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .admin-logout-btn {
+    width: auto;
+  }
+
+  .admin-main {
+    padding: 24px 18px;
+  }
+}
+
+@media (max-width: 680px) {
+  .kpi-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}

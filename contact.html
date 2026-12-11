@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contact Us — Plant World</title>
+  <link rel="stylesheet" href="css/design-system.css" />
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/pages.css" />
+</head>
+<body class="app-body">
+  <!-- Top Navigation Bar -->
+  <header class="app-navbar">
+    <div class="app-navbar__inner">
+      <a href="garden.html" class="app-brand" aria-label="Plant World home">
+        <span class="app-brand__badge" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+          </svg>
+        </span>
+        <span>Plant World</span>
+      </a>
+
+      <nav class="app-nav" aria-label="Primary">
+        <a href="garden.html" class="app-nav__link">Home</a>
+        <a href="reminders.html" class="app-nav__link">Reminders</a>
+        <a href="identifier.html" class="app-nav__link">AI Identifier</a>
+        <a href="contact.html" class="app-nav__link is-active" aria-current="page">Contact Us</a>
+        <a href="about.html" class="app-nav__link">About Us</a>
+      </nav>
+
+      <span class="app-navbar__meta">PLANT WORLD / SUPPORT</span>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="app-main">
+    <div class="page-header">
+      <p class="page-header__eyebrow">GET IN TOUCH</p>
+      <h1 class="page-header__title">Contact Us</h1>
+      <p class="page-header__subtitle">Questions about plant care, species matching, or your account? Send us a note.</p>
+    </div>
+
+    <div class="contact-grid">
+      <!-- Left Info Card -->
+      <aside class="contact-info-card" aria-label="Support information">
+        <div>
+          <p class="contact-info__eyebrow">PLANTORA SUPPORT</p>
+          <h2 class="contact-info__title">We're here to help your garden thrive.</h2>
+          <p class="contact-info__desc">
+            Reach out to our botanical support team for identification questions, care guidance, or feedback on Plant World.
+          </p>
+
+          <ul class="contact-details">
+            <li class="contact-detail">
+              <span class="contact-detail__icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="20" height="16" x="2" y="4" rx="2" />
+                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                </svg>
+              </span>
+              <div>
+                <span class="contact-detail__label">Email</span>
+                <span>support@plantworld.garden</span>
+              </div>
+            </li>
+
+            <li class="contact-detail">
+              <span class="contact-detail__icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+              </span>
+              <div>
+                <span class="contact-detail__label">Support Hours</span>
+                <span>Mon &ndash; Fri &middot; 9:00 AM &ndash; 6:00 PM</span>
+              </div>
+            </li>
+
+            <li class="contact-detail">
+              <span class="contact-detail__icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                  <circle cx="12" cy="10" r="3" />
+                </svg>
+              </span>
+              <div>
+                <span class="contact-detail__label">Studio</span>
+                <span>GreenGuard Botanical Studio</span>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <div class="contact-info__footer">
+          <span>Want to learn more about us?</span>
+          <a href="about.html" class="contact-info__link">
+            <span>About Us</span>
+            <span aria-hidden="true">&#8594;</span>
+          </a>
+        </div>
+      </aside>
+
+      <!-- Right Contact Form Card -->
+      <section class="surface-card contact-form-card" aria-label="Contact form">
+        <div
+          id="contactBanner"
+          class="status-banner contact-feedback"
+          role="status"
+          aria-live="polite"
+        ></div>
+
+        <form id="contactForm" class="contact-form" novalidate>
+          <div class="contact-form__row">
+            <div class="form-group">
+              <label for="contactName" class="form-label">Name</label>
+              <input
+                type="text"
+                id="contactName"
+                name="name"
+                class="form-control"
+                placeholder="Your name"
+                required
+              />
+              <span id="contactNameError" class="field-error"></span>
+            </div>
+
+            <div class="form-group">
+              <label for="contactEmail" class="form-label">Email</label>
+              <input
+                type="email"
+                id="contactEmail"
+                name="email"
+                class="form-control"
+                placeholder="you@example.com"
+                required
+              />
+              <span id="contactEmailError" class="field-error"></span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="contactTopic" class="form-label">Topic</label>
+            <div class="select-wrapper">
+              <select id="contactTopic" name="topic" class="form-control form-select" required>
+                <option value="General Inquiry" selected>General Inquiry</option>
+                <option value="Plant Identification">Plant Identification Help</option>
+                <option value="Care Reminders">Care Reminders Feedback</option>
+                <option value="Account Support">Account Support</option>
+              </select>
+              <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="contactMessage" class="form-label">Message</label>
+            <textarea
+              id="contactMessage"
+              name="message"
+              class="form-control form-textarea"
+              placeholder="Tell us how we can help..."
+              required
+            ></textarea>
+            <span id="contactMessageError" class="field-error"></span>
+          </div>
+
+          <div>
+            <button type="submit" class="btn-primary-split">
+              <span>Send Message</span>
+              <span class="btn-arrow" aria-hidden="true">&#8594;</span>
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/contact.js"></script>
+</body>
+</html>

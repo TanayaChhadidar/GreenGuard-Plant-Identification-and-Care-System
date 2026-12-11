@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — Plant World</title>
+  <link rel="stylesheet" href="css/design-system.css" />
+  <link rel="stylesheet" href="css/auth.css" />
+</head>
+<body>
+  <main class="auth-page">
+    <!-- Left Botanical Showcase Panel -->
+    <aside class="auth-showcase" aria-label="Featured indoor plants">
+      <div class="auth-showcase__media" data-showcase-carousel data-start-index="1">
+        <span class="botanical-pill auth-showcase__badge" id="showcaseBadge">02 / SNAKE PLANT</span>
+        <img
+          src="assets/monstera-deliciosa.jpg"
+          alt="Lush green Monstera Deliciosa leaves with natural fenestrations"
+          class="auth-showcase__img"
+          data-label="01 / MONSTERA DELICIOSA"
+        />
+        <img
+          src="assets/snake-plant.jpg"
+          alt="Upright Snake Plants in terracotta and ceramic pots"
+          class="auth-showcase__img is-active"
+          data-label="02 / SNAKE PLANT"
+        />
+        <img
+          src="assets/peace-lily.jpg"
+          alt="Blooming Peace Lily with crisp white spathe flowers"
+          class="auth-showcase__img"
+          data-label="03 / PEACE LILY"
+        />
+        <img
+          src="assets/rose-plant.jpg"
+          alt="Vibrant crimson-red garden roses with morning dew"
+          class="auth-showcase__img"
+          data-label="04 / GARDEN ROSE"
+        />
+        <div class="auth-showcase__dots" aria-label="Plant showcase slides">
+          <button type="button" class="auth-showcase__dot" aria-label="Show Monstera Deliciosa" data-slide-index="0"></button>
+          <button type="button" class="auth-showcase__dot is-active" aria-label="Show Snake Plant" data-slide-index="1"></button>
+          <button type="button" class="auth-showcase__dot" aria-label="Show Peace Lily" data-slide-index="2"></button>
+          <button type="button" class="auth-showcase__dot" aria-label="Show Garden Rose" data-slide-index="3"></button>
+        </div>
+      </div>
+
+      <div class="auth-showcase__content">
+        <p class="auth-showcase__eyebrow">THE INDOOR GARDEN</p>
+        <h2 class="auth-showcase__title">Good to see you grow.</h2>
+        <p class="auth-showcase__desc">
+          Your plants, care reminders, and new discoveries are all in one place.
+        </p>
+      </div>
+    </aside>
+
+    <!-- Right Sign In Panel -->
+    <section class="auth-main" aria-label="Sign in">
+      <header class="auth-topbar">
+        <a href="signin.html" class="brand-mark" aria-label="Plant World home">
+          <svg
+            class="brand-mark__icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+          </svg>
+          <span>Plant World</span>
+        </a>
+
+        <a href="register.html" class="auth-topbar__link">
+          <span>Create account</span>
+          <span class="link-arrow" aria-hidden="true">&#8594;</span>
+        </a>
+      </header>
+
+      <div class="auth-card-wrap">
+        <div class="auth-card">
+          <p class="auth-card__eyebrow">WELCOME BACK</p>
+          <h1 class="auth-card__title">Sign in</h1>
+          <p class="auth-card__subtitle">Sign in to get back to your garden.</p>
+
+          <div
+            id="formBanner"
+            class="status-banner"
+            role="status"
+            aria-live="polite"
+          ></div>
+
+          <form id="signinForm" class="auth-form" novalidate>
+            <div class="form-group">
+              <label for="email" class="form-label">Email</label>
+              <div class="input-wrapper">
+                <input
+                  type="email"
+                  id="email"
+                  name="email"
+                  class="form-control"
+                  placeholder="you@example.com"
+                  autocomplete="email"
+                  required
+                />
+              </div>
+              <span id="emailError" class="field-error"></span>
+            </div>
+
+            <div class="form-group">
+              <label for="password" class="form-label">Password</label>
+              <div class="input-wrapper">
+                <input
+                  type="password"
+                  id="password"
+                  name="password"
+                  class="form-control form-control--has-action"
+                  placeholder="Enter your password"
+                  autocomplete="current-password"
+                  required
+                />
+                <button
+                  type="button"
+                  id="togglePasswordBtn"
+                  class="input-action-btn"
+                  aria-label="Show password"
+                  aria-pressed="false"
+                >
+                  <svg
+                    id="eyeOpenIcon"
+                    width="17"
+                    height="17"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                  <svg
+                    id="eyeClosedIcon"
+                    width="17"
+                    height="17"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    style="display: none;"
+                    aria-hidden="true"
+                  >
+                    <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                    <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                    <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                    <line x1="2" x2="22" y1="2" y2="22" />
+                  </svg>
+                </button>
+              </div>
+              <span id="passwordError" class="field-error"></span>
+            </div>
+
+            <div class="form-group">
+              <label for="role" class="form-label">Role</label>
+              <div class="select-wrapper">
+                <select
+                  id="role"
+                  name="role"
+                  class="form-control form-select"
+                  data-empty="true"
+                  required
+                >
+                  <option value="" disabled selected>Select Role</option>
+                  <option value="user">User</option>
+                  <option value="botanist">Botanist</option>
+                  <option value="admin">Admin</option>
+                </select>
+                <svg
+                  class="select-chevron"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </div>
+              <span id="roleError" class="field-error"></span>
+            </div>
+
+            <div class="auth-form__submit">
+              <button type="submit" class="btn-primary-split" id="loginBtn">
+                <span>Login</span>
+                <span class="btn-arrow" aria-hidden="true">&#8594;</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <footer class="auth-footer">
+        <span>Plant World &copy; 2025</span>
+        <span class="auth-footer__tagline">Identify &middot; Collect &middot; Care</span>
+      </footer>
+    </section>
+  </main>
+
+  <script src="js/auth.js"></script>
+</body>
+</html>
