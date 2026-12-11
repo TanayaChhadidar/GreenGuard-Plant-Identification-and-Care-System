@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard — Plant World</title>
+  <link rel="stylesheet" href="css/design-system.css" />
+  <link rel="stylesheet" href="css/admin.css" />
+</head>
+<body>
+  <div class="admin-layout">
+    <!-- Left Dark Forest Green Sidebar -->
+    <aside class="admin-sidebar" aria-label="Admin navigation">
+      <div class="admin-sidebar__top">
+        <a href="admin.html" class="admin-sidebar__brand" aria-label="Plant World Admin">
+          <svg
+            width="19"
+            height="19"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.9"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+          </svg>
+          <span>Plant World</span>
+        </a>
+
+        <p class="admin-sidebar__section">ADMIN PANEL</p>
+
+        <nav class="admin-nav">
+          <a href="admin.html" class="admin-nav__item is-active" aria-current="page">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect width="7" height="7" x="3" y="3" rx="1.5" />
+              <rect width="7" height="7" x="14" y="3" rx="1.5" />
+              <rect width="7" height="7" x="14" y="14" rx="1.5" />
+              <rect width="7" height="7" x="3" y="14" rx="1.5" />
+            </svg>
+            <span>Dashboard</span>
+          </a>
+        </nav>
+      </div>
+
+      <button type="button" class="admin-logout-btn" id="adminLogoutBtn">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.9"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <polyline points="16 17 21 12 16 7" />
+          <line x1="21" x2="9" y1="12" y2="12" />
+        </svg>
+        <span>Logout</span>
+      </button>
+    </aside>
+
+    <!-- Main Dashboard Content -->
+    <main class="admin-main">
+      <header class="admin-header">
+        <p class="admin-header__eyebrow">ADMIN PANEL / DASHBOARD</p>
+        <h1 class="admin-header__title" id="adminWelcomeTitle">Welcome, Tanaya Avinash Chhaddiar</h1>
+        <p class="admin-header__subtitle">
+          Review recent sign-ins and see who accessed Plant World.
+        </p>
+      </header>
+
+      <!-- KPI Cards Row -->
+      <section class="kpi-grid" aria-label="Login summary metrics">
+        <article class="kpi-card kpi-card--highlight">
+          <div class="kpi-card__top">
+            <span class="kpi-card__label">Login records</span>
+            <svg
+              class="kpi-card__icon"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="12 6 12 12 16 14" />
+            </svg>
+          </div>
+          <p class="kpi-card__value" id="totalRecordsValue">3</p>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-card__top">
+            <span class="kpi-card__label">Unique users</span>
+            <svg
+              class="kpi-card__icon"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+          </div>
+          <p class="kpi-card__value" id="uniqueUsersValue">2</p>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-card__top">
+            <span class="kpi-card__label">Admin logins</span>
+            <svg
+              class="kpi-card__icon"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+          </div>
+          <p class="kpi-card__value" id="adminLoginsValue">2</p>
+        </article>
+      </section>
+
+      <!-- User Activity Table Card -->
+      <section class="surface-card activity-card" aria-label="User login activity">
+        <div class="activity-card__header">
+          <h2 class="activity-card__title">User Activity (Login Records)</h2>
+          <span class="records-pill" id="recordsPill">3 records</span>
+        </div>
+
+        <div class="activity-table-wrap">
+          <table class="activity-table">
+            <thead>
+              <tr>
+                <th scope="col">User ID</th>
+                <th scope="col">Name</th>
+                <th scope="col">Role</th>
+                <th scope="col">Login Time</th>
+              </tr>
+            </thead>
+            <tbody id="activityTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="activity-card__footer" id="tableFooterNote">
+          Showing 3 login records
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="js/admin.js"></script>
+</body>
+</html>
