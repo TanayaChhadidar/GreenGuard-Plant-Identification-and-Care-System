@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plant Identification Results — Plant World</title>
+  <link rel="stylesheet" href="css/design-system.css" />
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/results.css" />
+</head>
+<body class="app-body">
+  <!-- Top Navigation Bar -->
+  <header class="app-navbar">
+    <div class="app-navbar__inner">
+      <a href="identifier.html" class="app-brand" aria-label="Plant World home">
+        <span class="app-brand__badge" aria-hidden="true">
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+          </svg>
+        </span>
+        <span>Plant World</span>
+      </a>
+
+      <nav class="app-nav" aria-label="Primary">
+        <a href="garden.html" class="app-nav__link">Home</a>
+        <a href="reminders.html" class="app-nav__link">Reminders</a>
+        <a href="identifier.html" class="app-nav__link is-active" aria-current="page">AI Identifier</a>
+        <a href="garden.html#newsletter" class="app-nav__link">Contact Us</a>
+        <a href="about.html" class="app-nav__link">About Us</a>
+      </nav>
+
+      <span class="app-navbar__meta">PLANT WORLD / FIELD TOOLS</span>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="app-main">
+    <div class="results-header">
+      <div class="page-header">
+        <p class="page-header__eyebrow">FIELD TOOLS / 02</p>
+        <h1 class="page-header__title">Plant identification results</h1>
+      </div>
+
+      <a href="identifier.html" class="btn-outline btn-back-pill">
+        <span>Identify Plant</span>
+        <span aria-hidden="true">&#8592;</span>
+      </a>
+    </div>
+
+    <!-- Top Match Card -->
+    <section class="surface-card top-match-card" aria-label="Top identification match">
+      <div class="top-match__media">
+        <img
+          id="topMatchImage"
+          src="assets/dumb-cane.jpg"
+          alt="Dumb cane (Dieffenbachia seguine) in a terracotta pot"
+          class="top-match__img"
+        />
+      </div>
+
+      <div class="top-match__body">
+        <span class="match-badge">TOP MATCH</span>
+        <h2 class="top-match__name" id="topMatchName">Dumb cane</h2>
+        <p class="top-match__scientific" id="topMatchScientific">Dieffenbachia seguine</p>
+        <p class="top-match__taxonomy" id="topMatchTaxonomy">
+          Family: Araceae &nbsp;&middot;&nbsp; Genus: Dieffenbachia
+        </p>
+
+        <div class="confidence-block">
+          <div class="confidence-block__row">
+            <span class="confidence-block__label">Confidence</span>
+            <span class="confidence-block__value" id="topMatchConfidence">93.63%</span>
+          </div>
+          <div class="confidence-track" role="progressbar" aria-valuenow="93.63" aria-valuemin="0" aria-valuemax="100">
+            <div class="confidence-fill" id="confidenceBar" data-target-width="93.63"></div>
+          </div>
+        </div>
+
+        <div class="top-match__actions">
+          <button
+            type="button"
+            class="btn-save-solid"
+            data-save-plant
+            data-plant-id="dieffenbachia-seguine"
+            data-plant-name="Dumb cane"
+            data-plant-scientific="Dieffenbachia seguine"
+            data-plant-family="Araceae"
+            data-plant-genus="Dieffenbachia"
+          >
+            <span class="save-label">Save Plant</span>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Other Possible Matches -->
+    <section class="other-matches" aria-label="Other possible matches">
+      <h2 class="other-matches__heading">Other possible matches</h2>
+
+      <div class="other-matches__grid">
+        <article class="surface-card alt-match-card">
+          <div>
+            <div class="alt-match__top">
+              <h3 class="alt-match__name">Dieffenbachia Green Magic</h3>
+              <span class="confidence-pill">0.85% confidence</span>
+            </div>
+            <p class="alt-match__scientific">Dieffenbachia oerstedii</p>
+            <p class="alt-match__taxonomy">Family: Araceae &nbsp;&nbsp; Genus: Dieffenbachia</p>
+          </div>
+
+          <button
+            type="button"
+            class="btn-outline alt-match__btn"
+            data-save-plant
+            data-plant-id="dieffenbachia-oerstedii"
+            data-plant-name="Dieffenbachia Green Magic"
+            data-plant-scientific="Dieffenbachia oerstedii"
+            data-plant-family="Araceae"
+            data-plant-genus="Dieffenbachia"
+          >
+            <span class="save-label">Save Plant</span>
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+            </svg>
+          </button>
+        </article>
+
+        <article class="surface-card alt-match-card">
+          <div>
+            <div class="alt-match__top">
+              <h3 class="alt-match__name">Chinese evergreen</h3>
+              <span class="confidence-pill">0.33% confidence</span>
+            </div>
+            <p class="alt-match__scientific">Aglaonema commutatum</p>
+            <p class="alt-match__taxonomy">Family: Araceae &nbsp;&nbsp; Genus: Aglaonema</p>
+          </div>
+
+          <button
+            type="button"
+            class="btn-outline alt-match__btn"
+            data-save-plant
+            data-plant-id="aglaonema-commutatum"
+            data-plant-name="Chinese evergreen"
+            data-plant-scientific="Aglaonema commutatum"
+            data-plant-family="Araceae"
+            data-plant-genus="Aglaonema"
+          >
+            <span class="save-label">Save Plant</span>
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+            </svg>
+          </button>
+        </article>
+      </div>
+    </section>
+
+    <div
+      id="resultsBanner"
+      class="status-banner results-toast"
+      role="status"
+      aria-live="polite"
+    ></div>
+  </main>
+
+  <script src="js/results.js"></script>
+</body>
+</html>

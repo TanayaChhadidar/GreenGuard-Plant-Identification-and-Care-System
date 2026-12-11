@@ -1,0 +1,271 @@
+/* ==========================================================================
+   Plant World (GreenGuard) — Plant Identification Results Screen Styles
+   ========================================================================== */
+
+.results-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.results-header .page-header {
+  margin-bottom: 0;
+}
+
+.btn-back-pill {
+  height: 38px;
+  padding: 0 15px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Top Match Hero Card */
+.top-match-card {
+  padding: 20px 24px;
+  display: grid;
+  grid-template-columns: clamp(195px, 22vw, 240px) 1fr;
+  gap: 24px;
+  align-items: center;
+}
+
+.top-match__media {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 14px;
+  overflow: hidden;
+  background-color: #eceae0;
+}
+
+.top-match__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.top-match__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.match-badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background-color: #e8efe3;
+  color: var(--green-deep);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.top-match__name {
+  margin: 8px 0 3px;
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 2.35vw, 2.15rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--green-ink);
+}
+
+.top-match__scientific {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  font-style: italic;
+  color: var(--green-muted);
+}
+
+.top-match__taxonomy {
+  margin: 0 0 14px;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.confidence-block {
+  margin-bottom: 16px;
+}
+
+.confidence-block__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 7px;
+}
+
+.confidence-block__label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.confidence-block__value {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--green-ink);
+}
+
+.confidence-track {
+  width: 100%;
+  height: 6px;
+  background-color: #e9e7dd;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.confidence-fill {
+  height: 100%;
+  background-color: var(--green-deep);
+  border-radius: var(--radius-pill);
+  width: 0;
+  transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.top-match__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.btn-save-solid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px;
+  background-color: var(--green-deep);
+  color: #ffffff;
+  border: 1px solid var(--green-deep);
+  border-radius: var(--radius-sm);
+  font-size: 0.825rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, transform 0.1s ease;
+}
+
+.btn-save-solid:hover {
+  background-color: var(--green-deep-hover);
+}
+
+.btn-save-solid:active {
+  transform: translateY(1px);
+}
+
+.btn-save-solid.is-saved,
+.btn-outline.is-saved {
+  background-color: #e8efe3;
+  border-color: #bfd3b7;
+  color: var(--green-deep);
+}
+
+/* Other Possible Matches */
+.other-matches {
+  margin-top: 20px;
+}
+
+.other-matches__heading {
+  margin: 0 0 12px;
+  font-family: var(--font-serif);
+  font-size: 1.22rem;
+  font-weight: 700;
+  color: var(--green-ink);
+}
+
+.other-matches__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.alt-match-card {
+  padding: 18px 20px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.alt-match__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.alt-match__name {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--green-ink);
+}
+
+.confidence-pill {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background-color: #e8efe3;
+  color: var(--green-deep);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.alt-match__scientific {
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--green-muted);
+}
+
+.alt-match__taxonomy {
+  margin: 0 0 14px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.alt-match__btn {
+  align-self: flex-start;
+  height: 34px;
+  padding: 0 13px;
+  font-size: 0.8rem;
+}
+
+.results-toast {
+  margin-top: 14px;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 780px) {
+  .results-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .top-match-card {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 18px;
+  }
+
+  .top-match__media {
+    max-height: 240px;
+    aspect-ratio: 16 / 10;
+  }
+
+  .other-matches__grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}
