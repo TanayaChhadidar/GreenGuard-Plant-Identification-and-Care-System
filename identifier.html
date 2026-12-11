@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plant Identifier AI — Plant World</title>
+  <link rel="stylesheet" href="css/design-system.css" />
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/identifier.css" />
+</head>
+<body class="app-body">
+  <!-- Top Navigation Bar -->
+  <header class="app-navbar">
+    <div class="app-navbar__inner">
+      <a href="identifier.html" class="app-brand" aria-label="Plant World home">
+        <span class="app-brand__badge" aria-hidden="true">
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+          </svg>
+        </span>
+        <span>Plant World</span>
+      </a>
+
+      <nav class="app-nav" aria-label="Primary">
+        <a href="garden.html" class="app-nav__link" data-pending-screen="My Garden Collection">Home</a>
+        <a href="reminders.html" class="app-nav__link" data-pending-screen="Care Reminders">Reminders</a>
+        <a href="identifier.html" class="app-nav__link is-active" aria-current="page">AI Identifier</a>
+        <a href="garden.html#newsletter" class="app-nav__link">Contact Us</a>
+        <a href="about.html" class="app-nav__link">About Us</a>
+      </nav>
+
+      <span class="app-navbar__meta">PLANT WORLD / FIELD TOOLS</span>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="app-main">
+    <div class="page-header">
+      <p class="page-header__eyebrow">FIELD TOOLS / 01</p>
+      <h1 class="page-header__title">Plant Identifier AI</h1>
+      <p class="page-header__subtitle">Upload or capture a plant image to identify its species</p>
+    </div>
+
+    <div class="identifier-grid">
+      <!-- Left Card: Camera / Image Preview -->
+      <section class="surface-card preview-card" aria-label="Plant preview">
+        <div class="preview-card__header">
+          <h2 class="preview-card__title" id="previewTitle">Camera preview</h2>
+          <span class="status-chip" id="cameraStatusChip">
+            <span class="status-chip__dot" aria-hidden="true"></span>
+            <span id="cameraStatusText">CAMERA ON</span>
+          </span>
+        </div>
+
+        <div class="preview-stage" id="previewStage">
+          <video
+            id="cameraVideo"
+            class="preview-stage__media"
+            autoplay
+            playsinline
+            muted
+            style="display: none;"
+          ></video>
+          <img
+            id="previewImage"
+            src="assets/sunflower-preview.jpg"
+            alt="Plant preview framed for identification"
+            class="preview-stage__media"
+          />
+          <canvas id="captureCanvas" style="display: none;"></canvas>
+          <div class="preview-stage__reticle" aria-hidden="true"></div>
+          <div class="preview-stage__flash" id="captureFlash" aria-hidden="true"></div>
+        </div>
+
+        <div class="preview-card__footer">
+          <p class="preview-card__hint" id="previewHint">Center the plant in the frame.</p>
+          <button type="button" class="btn-outline" id="captureBtn">
+            <span>Capture Photo</span>
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z" />
+              <circle cx="12" cy="13" r="3" />
+            </svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- Right Column: Identification Methods -->
+      <aside class="method-column" aria-label="Choose identification method">
+        <h2 class="method-column__heading">Choose Identification Method</h2>
+
+        <div class="method-stack">
+          <!-- Upload Image Card -->
+          <div class="surface-card method-card" id="uploadDropCard">
+            <h3 class="method-card__title">
+              <svg
+                class="method-card__icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" x2="12" y1="3" y2="15" />
+              </svg>
+              <span>Upload Image</span>
+            </h3>
+            <p class="method-card__desc">Choose a clear photo from your device.</p>
+            <input
+              type="file"
+              id="plantFileInput"
+              accept="image/*"
+              hidden
+            />
+            <button type="button" class="btn-outline" id="chooseFileBtn">
+              <span>Choose Plant Image</span>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" x2="12" y1="3" y2="15" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Use Camera Card -->
+          <div class="surface-card method-card">
+            <h3 class="method-card__title">
+              <svg
+                class="method-card__icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z" />
+                <circle cx="12" cy="13" r="3" />
+              </svg>
+              <span>Use Camera</span>
+            </h3>
+            <p class="method-card__desc">Take a photo with your device camera.</p>
+            <button type="button" class="btn-outline" id="toggleCameraBtn">
+              <span id="toggleCameraLabel">Start Camera</span>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z" />
+                <circle cx="12" cy="13" r="3" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Identify Plant Action Card -->
+          <div class="identify-cta-card">
+            <p class="identify-cta-card__text">Use your plant photo to find a species match.</p>
+            <button type="button" class="btn-primary-split" id="identifyBtn">
+              <span id="identifyBtnLabel">Identify Plant</span>
+              <span class="btn-arrow" aria-hidden="true">&#8594;</span>
+            </button>
+          </div>
+        </div>
+
+        <div
+          id="identifierBanner"
+          class="status-banner identifier-feedback"
+          role="status"
+          aria-live="polite"
+        ></div>
+      </aside>
+    </div>
+  </main>
+
+  <script src="js/identifier.js"></script>
+</body>
+</html>
