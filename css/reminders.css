@@ -1,0 +1,279 @@
+/* ==========================================================================
+   Plant World (GreenGuard) — Care Reminders Screen Styles
+   ========================================================================== */
+
+.reminders-body {
+  background-color: #dce1d8;
+}
+
+.reminders-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.reminders-header .page-header {
+  margin-bottom: 0;
+}
+
+.btn-add-reminder {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: var(--green-deep);
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, transform 0.1s ease;
+}
+
+.btn-add-reminder:hover {
+  background-color: var(--green-deep-hover);
+}
+
+.btn-add-reminder:active {
+  transform: translateY(1px);
+}
+
+/* Main Split Grid */
+.reminders-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(320px, 0.92fr);
+  gap: 32px;
+  align-items: start;
+}
+
+.reminders-grid--full {
+  grid-template-columns: 1fr;
+}
+
+/* Left Reminder Cards List */
+.reminder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.reminder-card {
+  background-color: rgba(255, 255, 255, 0.52);
+  border: 1px solid rgba(20, 40, 29, 0.08);
+  border-radius: 16px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: background-color 0.18s ease, transform 0.18s ease, opacity 0.25s ease;
+}
+
+.reminder-card:hover {
+  background-color: rgba(255, 255, 255, 0.72);
+}
+
+.reminder-card.is-completing {
+  opacity: 0;
+  transform: translateX(14px);
+}
+
+.reminder-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.reminder-card__count {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.reminder-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.reminder-badge--overdue {
+  background-color: #e7cfc5;
+  color: #82442d;
+}
+
+.reminder-badge--today {
+  background-color: #cbd8c9;
+  color: #215130;
+}
+
+.reminder-badge--upcoming {
+  background-color: #ded9b5;
+  color: #6a6226;
+}
+
+.reminder-card__main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.reminder-card__plant {
+  margin: 0 0 2px;
+  font-family: var(--font-serif);
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--green-ink);
+}
+
+.reminder-card__task {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.reminder-card__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.reminder-card__due {
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.reminder-card__due--overdue {
+  color: #82442d;
+}
+
+.reminder-card__due--today {
+  color: #2d5c3c;
+}
+
+.reminder-card__due--upcoming {
+  color: #7c5c23;
+}
+
+.reminder-check-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none;
+  background-color: #cdd8c9;
+  color: var(--green-deep);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+.reminder-check-btn:hover {
+  background-color: var(--green-deep);
+  color: #ffffff;
+  transform: scale(1.06);
+}
+
+.reminder-empty {
+  background-color: rgba(255, 255, 255, 0.56);
+  border: 1px dashed rgba(20, 40, 29, 0.18);
+  border-radius: 16px;
+  padding: 28px 22px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+/* Right Add Reminder Floating Card */
+.add-reminder-card {
+  background-color: var(--bg-surface);
+  border: 1px solid rgba(20, 40, 29, 0.08);
+  border-radius: 20px;
+  box-shadow: 0 22px 46px rgba(20, 40, 29, 0.11), 0 2px 8px rgba(20, 40, 29, 0.04);
+  padding: 26px 28px 28px;
+}
+
+.add-reminder-card.is-hidden {
+  display: none;
+}
+
+.add-reminder__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.add-reminder__title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--green-ink);
+}
+
+.add-reminder__close {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none;
+  background-color: #e9f0e4;
+  color: var(--green-deep);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.add-reminder__close:hover {
+  background-color: #dce7d5;
+}
+
+.add-reminder__subtitle {
+  margin: 0 0 18px;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.add-reminder__form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.add-reminder__submit {
+  margin-top: 4px;
+}
+
+.reminders-feedback {
+  margin-top: 14px;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 900px) {
+  .reminders-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .reminders-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+}

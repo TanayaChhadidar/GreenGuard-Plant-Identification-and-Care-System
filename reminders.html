@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Care Reminders — Plant World</title>
+  <link rel="stylesheet" href="css/design-system.css" />
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/reminders.css" />
+</head>
+<body class="app-body reminders-body">
+  <!-- Top Navigation Bar -->
+  <header class="app-navbar">
+    <div class="app-navbar__inner">
+      <a href="garden.html" class="app-brand" aria-label="Plant World home">
+        <span class="app-brand__badge" aria-hidden="true">
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+          </svg>
+        </span>
+        <span>Plant World</span>
+      </a>
+
+      <nav class="app-nav" aria-label="Primary">
+        <a href="garden.html" class="app-nav__link">Home</a>
+        <a href="reminders.html" class="app-nav__link is-active" aria-current="page">Reminders</a>
+        <a href="identifier.html" class="app-nav__link">AI Identifier</a>
+        <a href="garden.html#newsletter" class="app-nav__link">Contact Us</a>
+        <a href="about.html" class="app-nav__link">About Us</a>
+      </nav>
+
+      <span class="app-navbar__meta">PLANT WORLD / FIELD TOOLS</span>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="app-main">
+    <div class="reminders-header">
+      <div class="page-header">
+        <p class="page-header__eyebrow">THE GARDEN JOURNAL</p>
+        <h1 class="page-header__title">Care Reminders</h1>
+        <p class="page-header__subtitle">Keep track of what your plants need and when.</p>
+      </div>
+
+      <button type="button" class="btn-add-reminder" id="openAddReminderBtn">
+        <span aria-hidden="true">+</span>
+        <span>Add New Reminder</span>
+      </button>
+    </div>
+
+    <div class="reminders-grid" id="remindersGrid">
+      <!-- Left Column: Reminder Cards -->
+      <section class="reminder-list" id="reminderList" aria-label="Scheduled care reminders"></section>
+
+      <!-- Right Column: Add Reminder Card -->
+      <aside class="add-reminder-card" id="addReminderCard" aria-label="Add care reminder">
+        <div class="add-reminder__top">
+          <h2 class="add-reminder__title">Add Reminder</h2>
+          <button
+            type="button"
+            class="add-reminder__close"
+            id="closeAddReminderBtn"
+            aria-label="Close Add Reminder panel"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        <p class="add-reminder__subtitle">Choose a plant, a care task, and a due date.</p>
+
+        <form id="addReminderForm" class="add-reminder__form" novalidate>
+          <div class="form-group">
+            <label for="plantNameInput" class="form-label">Plant Name</label>
+            <input
+              type="text"
+              id="plantNameInput"
+              name="plantName"
+              class="form-control"
+              placeholder="Enter plant name"
+              required
+            />
+            <span id="plantNameError" class="field-error"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="careTaskSelect" class="form-label">Care task</label>
+            <div class="select-wrapper">
+              <select id="careTaskSelect" name="careTask" class="form-control form-select" required>
+                <option value="Water" selected>Water</option>
+                <option value="Fertilize">Fertilize</option>
+                <option value="Rotate">Rotate</option>
+                <option value="Prune">Prune</option>
+                <option value="Mist">Mist</option>
+                <option value="Repot">Repot</option>
+              </select>
+              <svg
+                class="select-chevron"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="dueDateInput" class="form-label">Due date</label>
+            <input
+              type="date"
+              id="dueDateInput"
+              name="dueDate"
+              class="form-control"
+              required
+            />
+            <span id="dueDateError" class="field-error"></span>
+          </div>
+
+          <div class="add-reminder__submit">
+            <button type="submit" class="btn-primary-split">
+              <span>Save</span>
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </button>
+          </div>
+        </form>
+
+        <div
+          id="reminderBanner"
+          class="status-banner reminders-feedback"
+          role="status"
+          aria-live="polite"
+        ></div>
+      </aside>
+    </div>
+  </main>
+
+  <script src="js/reminders.js"></script>
+</body>
+</html>
