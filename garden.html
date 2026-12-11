@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Garden Collection — Plant World</title>
+  <link rel="stylesheet" href="css/design-system.css" />
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/garden.css" />
+</head>
+<body class="app-body">
+  <!-- Top Navigation Bar -->
+  <header class="app-navbar">
+    <div class="app-navbar__inner">
+      <a href="garden.html" class="app-brand" aria-label="Plant World home">
+        <span class="app-brand__badge" aria-hidden="true">
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+          </svg>
+        </span>
+        <span>Plant World</span>
+      </a>
+
+      <nav class="app-nav" aria-label="Primary">
+        <a href="garden.html" class="app-nav__link is-active" aria-current="page">Home</a>
+        <a href="reminders.html" class="app-nav__link">Reminders</a>
+        <a href="identifier.html" class="app-nav__link">AI Identifier</a>
+        <a href="#newsletter" class="app-nav__link">Contact Us</a>
+        <a href="about.html" class="app-nav__link">About Us</a>
+      </nav>
+
+      <div class="app-navbar__user">
+        <span class="app-navbar__greeting" id="userGreeting">Hi, Tanaya</span>
+        <button type="button" class="btn-outline btn-logout" id="logoutBtn">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="app-main">
+    <!-- Hero Banner -->
+    <section class="garden-hero" aria-label="Garden summary">
+      <div>
+        <p class="garden-hero__eyebrow">THE GARDEN JOURNAL</p>
+        <h1 class="garden-hero__title">My Garden Collection</h1>
+      </div>
+
+      <span class="garden-count-pill" id="collectionCountPill">
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+          <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+        </svg>
+        <span id="collectionCountText">4 plants in your collection</span>
+      </span>
+    </section>
+
+    <!-- 4-Column Plant Cards -->
+    <section class="plant-grid" id="plantGrid" aria-label="Your plants">
+      <article class="surface-card plant-card">
+        <div class="plant-card__media">
+          <img src="assets/monstera-deliciosa.jpg" alt="Monstera Deliciosa" class="plant-card__img" />
+        </div>
+        <div class="plant-card__body">
+          <h2 class="plant-card__name">Monstera Deliciosa</h2>
+          <p class="plant-card__meta">Added 3 weeks ago</p>
+          <button type="button" class="care-status-pill care-status-pill--due" data-status-toggle>
+            Water due today
+          </button>
+        </div>
+      </article>
+
+      <article class="surface-card plant-card">
+        <div class="plant-card__media">
+          <img src="assets/snake-plant.jpg" alt="Snake Plant" class="plant-card__img" />
+        </div>
+        <div class="plant-card__body">
+          <h2 class="plant-card__name">Snake Plant</h2>
+          <p class="plant-card__meta">Added 1 month ago</p>
+          <button type="button" class="care-status-pill care-status-pill--healthy" data-status-toggle>
+            Healthy
+          </button>
+        </div>
+      </article>
+
+      <article class="surface-card plant-card">
+        <div class="plant-card__media">
+          <img src="assets/peace-lily.jpg" alt="Peace Lily" class="plant-card__img" />
+        </div>
+        <div class="plant-card__body">
+          <h2 class="plant-card__name">Peace Lily</h2>
+          <p class="plant-card__meta">Added 2 weeks ago</p>
+          <button type="button" class="care-status-pill care-status-pill--soon" data-status-toggle>
+            Fertilize tomorrow
+          </button>
+        </div>
+      </article>
+
+      <article class="surface-card plant-card">
+        <div class="plant-card__media">
+          <img src="assets/rose-plant.jpg" alt="Rose Plant" class="plant-card__img" />
+        </div>
+        <div class="plant-card__body">
+          <h2 class="plant-card__name">Rose Plant</h2>
+          <p class="plant-card__meta">Added 5 days ago</p>
+          <button type="button" class="care-status-pill care-status-pill--due" data-status-toggle>
+            Prune Friday
+          </button>
+        </div>
+      </article>
+    </section>
+
+    <!-- Two-Column Care Tips & Disease Prevention -->
+    <section class="guides-grid" id="about" aria-label="Plant care guides">
+      <article class="surface-card guide-card">
+        <h2 class="guide-card__title">Plant Care Tips</h2>
+        <ul class="guide-list">
+          <li class="guide-item">
+            <span class="guide-item__icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+              </svg>
+            </span>
+            <div>
+              <h3 class="guide-item__title">Proper Watering Techniques</h3>
+              <p class="guide-item__desc">
+                Check soil moisture before watering. Most houseplants prefer soil that's slightly dry between waterings.
+              </p>
+            </div>
+          </li>
+
+          <li class="guide-item">
+            <span class="guide-item__icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2" /><path d="M12 20v2" />
+                <path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" />
+                <path d="M2 12h2" /><path d="M20 12h2" />
+                <path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />
+              </svg>
+            </span>
+            <div>
+              <h3 class="guide-item__title">Light Requirements</h3>
+              <p class="guide-item__desc">
+                Different plants need different light conditions. Observe your plant's response and adjust placement accordingly.
+              </p>
+            </div>
+          </li>
+
+          <li class="guide-item">
+            <span class="guide-item__icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2" />
+                <path d="M9.6 4.6A2 2 0 1 1 11 8H2" />
+                <path d="M12.6 19.4A2 2 0 1 0 14 16H2" />
+              </svg>
+            </span>
+            <div>
+              <h3 class="guide-item__title">Humidity Control</h3>
+              <p class="guide-item__desc">
+                Many tropical plants benefit from higher humidity. Use a humidifier or pebble tray to increase moisture.
+              </p>
+            </div>
+          </li>
+        </ul>
+      </article>
+
+      <article class="surface-card guide-card">
+        <h2 class="guide-card__title">Disease Prevention</h2>
+        <ul class="guide-list">
+          <li class="guide-item">
+            <span class="guide-item__icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+            </span>
+            <div>
+              <h3 class="guide-item__title">Regular Inspection</h3>
+              <p class="guide-item__desc">
+                Check your plants weekly for signs of pests, diseases, or stress. Early detection prevents major problems.
+              </p>
+            </div>
+          </li>
+
+          <li class="guide-item">
+            <span class="guide-item__icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12.8 19.6A2 2 0 1 0 14 16H2" />
+                <path d="M17.5 8a2.5 2.5 0 1 1 2 4H2" />
+                <path d="M9.8 4.4A2 2 0 1 1 11 8H2" />
+              </svg>
+            </span>
+            <div>
+              <h3 class="guide-item__title">Air Circulation</h3>
+              <p class="guide-item__desc">
+                Good air flow helps prevent fungal diseases and keeps plants healthy. Avoid overcrowding your plants.
+              </p>
+            </div>
+          </li>
+
+          <li class="guide-item">
+            <span class="guide-item__icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+            </span>
+            <div>
+              <h3 class="guide-item__title">Quarantine New Plants</h3>
+              <p class="guide-item__desc">
+                Keep new plants separate for 2-3 weeks to ensure they're pest and disease-free before joining your collection.
+              </p>
+            </div>
+          </li>
+        </ul>
+      </article>
+    </section>
+  </main>
+
+  <!-- Deep Forest Green Footer -->
+  <footer class="garden-footer" id="newsletter">
+    <div class="garden-footer__inner">
+      <div class="garden-footer__top">
+        <div>
+          <h2 class="newsletter-title">Subscribe to our Newsletter</h2>
+          <p class="newsletter-subtitle">Get the latest plant care tips &amp; updates</p>
+
+          <form class="newsletter-form" id="newsletterForm" novalidate>
+            <input
+              type="email"
+              id="newsletterEmail"
+              class="newsletter-input"
+              placeholder="Enter email address"
+              aria-label="Email address"
+              required
+            />
+            <button type="submit" class="newsletter-btn">
+              <span>Subscribe</span>
+              <span aria-hidden="true">&#8594;</span>
+            </button>
+          </form>
+          <p class="newsletter-feedback" id="newsletterFeedback" aria-live="polite"></p>
+        </div>
+
+        <div>
+          <h3 class="footer-col__heading">Information</h3>
+          <ul class="footer-links">
+            <li><a href="about.html">About Plantora</a></li>
+            <li><a href="about.html">Blog</a></li>
+            <li><a href="#newsletter">Contact Us</a></li>
+            <li><a href="about.html">FAQs</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="footer-col__heading">Features</h3>
+          <ul class="footer-links">
+            <li><a href="#about">Plant Care Guide</a></li>
+            <li><a href="reminders.html">Reminders</a></li>
+            <li><a href="identifier.html">Plant Identifier</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="footer-col__heading">Resources</h3>
+          <ul class="footer-links">
+            <li><a href="#about">Documentation</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="garden-footer__bottom">
+        <span>Plant World &copy; 2025 | All Rights Reserved</span>
+        <span>Made with care by Plantora Team</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/garden.js"></script>
+</body>
+</html>
