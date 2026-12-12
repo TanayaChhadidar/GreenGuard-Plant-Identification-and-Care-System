@@ -34,6 +34,15 @@
     userGreeting.textContent = 'Hi, ' + currentUser.name;
   }
 
+  // If signed in as admin, provide a quick link back to Admin Panel
+  if (currentUser && String(currentUser.role).toLowerCase() === 'admin' && logoutBtn && logoutBtn.parentNode) {
+    const adminLink = document.createElement('a');
+    adminLink.href = 'admin.html';
+    adminLink.className = 'btn-outline btn-logout';
+    adminLink.textContent = 'Admin';
+    logoutBtn.parentNode.insertBefore(adminLink, logoutBtn);
+  }
+
   // Logout button clears current session and returns to Sign In
   if (logoutBtn) {
     logoutBtn.addEventListener('click', function () {
