@@ -308,9 +308,10 @@
     position: static;
     height: auto;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     padding: 14px 18px;
-    gap: 16px;
+    gap: 12px 16px;
   }
 
   .admin-sidebar__section {
@@ -320,7 +321,13 @@
   .admin-sidebar__top {
     display: flex;
     align-items: center;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .admin-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
   }
 
   .admin-logout-btn {
