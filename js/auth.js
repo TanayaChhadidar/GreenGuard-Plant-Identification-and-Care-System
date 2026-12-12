@@ -175,6 +175,29 @@
     }
   }
 
+  function completeAuthSession(name, email, role, roleLabel, bannerMessage) {
+    localStorage.setItem(CURRENT_USER_KEY, JSON.stringify({
+      name: name,
+      email: email,
+      role: role
+    }));
+
+    const records = readJsonStorage(LOGIN_RECORDS_KEY, []);
+    records.unshift({
+      name: name,
+      email: email,
+      role: roleLabel,
+      loginTime: new Date().toISOString()
+    });
+    localStorage.setItem(LOGIN_RECORDS_KEY, JSON.stringify(records.slice(0, 25)));
+
+    showBanner('success', bannerMessage);
+
+    window.setTimeout(function () {
+      window.location.href = role === 'admin' ? 'admin.html' : 'garden.html';
+    }, 650);
+  }
+
   /* --------------------------------------------------------------------------
      3. Create Account Screen Logic
      -------------------------------------------------------------------------- */
@@ -272,21 +295,19 @@
 
       existingUsers.push(newUser);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(existingUsers));
-      localStorage.setItem(CURRENT_USER_KEY, JSON.stringify({
-        name: newUser.name,
-        email: newUser.email,
-        role: newUser.role
-      }));
 
       const roleLabel = roleSelect.options[roleSelect.selectedIndex].text;
-      showBanner(
-        'success',
-        'Welcome to Plant World, ' + newUser.name + '! Your ' + roleLabel + ' account has been created.'
-      );
-
       registerForm.reset();
       syncSelectState(roleSelect);
       if (resetPasswordToggle) resetPasswordToggle();
+
+      completeAuthSession(
+        newUser.name,
+        newUser.email,
+        newUser.role,
+        roleLabel,
+        'Welcome to Plant World, ' + newUser.name + '! Opening ' + (newUser.role === 'admin' ? 'admin dashboard...' : 'your garden...')
+      );
     });
   }
 
@@ -365,31 +386,15 @@
 
       const displayName = matchedUser ? matchedUser.name : email.split('@')[0];
 
-      localStorage.setItem(CURRENT_USER_KEY, JSON.stringify({
-        name: displayName,
-        email: email,
-        role: role
-      }));
-
-      const records = readJsonStorage(LOGIN_RECORDS_KEY, []);
-      records.unshift({
-        name: displayName,
-        email: email,
-        role: roleLabel,
-        loginTime: new Date().toISOString()
-      });
-      localStorage.setItem(LOGIN_RECORDS_KEY, JSON.stringify(records.slice(0, 25)));
-
-      showBanner(
-        'success',
-        'Welcome back, ' + displayName + '! Signed in as ' + roleLabel + '. Opening your garden...'
-      );
-
       if (resetPasswordToggle) resetPasswordToggle();
 
-      window.setTimeout(function () {
-        window.location.href = role === 'admin' ? 'admin.html' : 'garden.html';
-      }, 650);
+      completeAuthSession(
+        displayName,
+        email,
+        role,
+        roleLabel,
+        'Welcome back, ' + displayName + '! Signed in as ' + roleLabel + '. Opening ' + (role === 'admin' ? 'admin dashboard...' : 'your garden...')
+      );
     });
   }
 
