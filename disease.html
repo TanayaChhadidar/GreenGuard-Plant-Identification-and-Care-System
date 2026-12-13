@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plant Disease Detection — Plant World</title>
+  <link rel="stylesheet" href="css/design-system.css" />
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/identifier.css" />
+  <link rel="stylesheet" href="css/results.css" />
+  <link rel="stylesheet" href="css/disease.css" />
+</head>
+<body class="app-body">
+  <!-- Top Navigation Bar -->
+  <header class="app-navbar">
+    <div class="app-navbar__inner">
+      <a href="garden.html" class="app-brand" aria-label="Plant World home">
+        <span class="app-brand__badge" aria-hidden="true">
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+          </svg>
+        </span>
+        <span>Plant World</span>
+      </a>
+
+      <nav class="app-nav" aria-label="Primary">
+        <a href="garden.html" class="app-nav__link">Home</a>
+        <a href="reminders.html" class="app-nav__link">Reminders</a>
+        <a href="identifier.html" class="app-nav__link">AI Identifier</a>
+        <a href="disease.html" class="app-nav__link is-active" aria-current="page">Disease Detection</a>
+        <a href="garden.html#newsletter" class="app-nav__link">Contact Us</a>
+        <a href="about.html" class="app-nav__link">About Us</a>
+      </nav>
+
+      <span class="app-navbar__meta">PLANT WORLD / FIELD TOOLS</span>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="app-main">
+    <div class="page-header">
+      <p class="page-header__eyebrow">FIELD TOOLS / 03</p>
+      <h1 class="page-header__title">Plant Disease Detection</h1>
+      <p class="page-header__subtitle">Upload or capture a plant photo (JPG or PNG) to identify probable diseases via Pl@ntNet</p>
+    </div>
+
+    <div class="identifier-grid">
+      <!-- Left Card: Camera / Leaf Image Preview -->
+      <section class="surface-card preview-card" aria-label="Plant disease preview">
+        <div class="preview-card__header">
+          <h2 class="preview-card__title" id="previewTitle">Plant preview</h2>
+          <span class="status-chip" id="cameraStatusChip">
+            <span class="status-chip__dot" aria-hidden="true"></span>
+            <span id="cameraStatusText">PREVIEW READY</span>
+          </span>
+        </div>
+
+        <div class="preview-stage" id="previewStage">
+          <video
+            id="cameraVideo"
+            class="preview-stage__media"
+            autoplay
+            playsinline
+            muted
+            style="display: none;"
+          ></video>
+          <img
+            id="previewImage"
+            src="assets/monstera-deliciosa.jpg"
+            alt="Plant leaf preview framed for disease detection"
+            class="preview-stage__media"
+          />
+          <canvas id="captureCanvas" style="display: none;"></canvas>
+          <div class="preview-stage__reticle" aria-hidden="true"></div>
+          <div class="preview-stage__flash" id="captureFlash" aria-hidden="true"></div>
+        </div>
+
+        <div class="preview-card__footer">
+          <p class="preview-card__hint" id="previewHint">Center the affected leaf, flower, fruit, or bark in the frame.</p>
+          <button type="button" class="btn-outline" id="captureBtn">
+            <span>Capture Photo</span>
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z" />
+              <circle cx="12" cy="13" r="3" />
+            </svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- Right Column: Diagnosis Methods -->
+      <aside class="method-column" aria-label="Choose diagnosis method">
+        <h2 class="method-column__heading">Choose Diagnosis Method</h2>
+
+        <div class="method-stack">
+          <!-- Upload Image Card -->
+          <div class="surface-card method-card" id="uploadDropCard">
+            <h3 class="method-card__title">
+              <svg
+                class="method-card__icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" x2="12" y1="3" y2="15" />
+              </svg>
+              <span>Upload Plant Image</span>
+            </h3>
+            <p class="method-card__desc">Choose a clear close-up photo (JPG or PNG) from your device.</p>
+            <input
+              type="file"
+              id="plantFileInput"
+              accept="image/jpeg,image/png,image/*"
+              hidden
+            />
+            <button type="button" class="btn-outline" id="chooseFileBtn">
+              <span>Choose Plant Image</span>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" x2="12" y1="3" y2="15" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Use Camera Card -->
+          <div class="surface-card method-card">
+            <h3 class="method-card__title">
+              <svg
+                class="method-card__icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z" />
+                <circle cx="12" cy="13" r="3" />
+              </svg>
+              <span>Use Camera</span>
+            </h3>
+            <p class="method-card__desc">Take a live photo of the affected plant part with your camera.</p>
+            <button type="button" class="btn-outline" id="toggleCameraBtn">
+              <span id="toggleCameraLabel">Start Camera</span>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z" />
+                <circle cx="12" cy="13" r="3" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Detect Disease Action Card -->
+          <div class="identify-cta-card">
+            <p class="identify-cta-card__text">Analyze your photo with Pl@ntNet to identify probable plant diseases.</p>
+
+            <div class="organ-field">
+              <label for="organSelect" class="organ-field__label">Plant Organ</label>
+              <div class="select-wrapper">
+                <select id="organSelect" class="form-control form-select">
+                  <option value="auto" selected>Auto-detect organ</option>
+                  <option value="leaf">Leaf</option>
+                  <option value="flower">Flower</option>
+                  <option value="fruit">Fruit</option>
+                  <option value="bark">Bark</option>
+                </select>
+                <svg
+                  class="select-chevron"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </div>
+            </div>
+
+            <button type="button" class="btn-primary-split" id="detectBtn">
+              <span id="detectBtnLabel">Detect Disease</span>
+              <span class="btn-arrow" aria-hidden="true">&#8594;</span>
+            </button>
+          </div>
+        </div>
+
+        <div
+          id="diseaseBanner"
+          class="status-banner identifier-feedback"
+          role="status"
+          aria-live="polite"
+        ></div>
+      </aside>
+    </div>
+
+    <!-- Diagnosis Results Section (revealed after API response) -->
+    <section
+      id="diagnosisResultSection"
+      class="diagnosis-results"
+      aria-label="Disease detection results"
+      hidden
+    >
+      <div class="diagnosis-results__header">
+        <div class="page-header" style="margin-bottom: 0;">
+          <p class="page-header__eyebrow">PL@NTNET DIAGNOSIS</p>
+          <h2 class="page-header__title">Disease Identification Results</h2>
+        </div>
+
+        <button type="button" class="btn-outline btn-back-pill" id="scanAnotherBtn">
+          <span>Scan Another Photo</span>
+          <span aria-hidden="true">&#8593;</span>
+        </button>
+      </div>
+
+      <section class="surface-card top-match-card" aria-label="Top disease match">
+        <div class="top-match__media">
+          <img
+            id="diagnosisImage"
+            src="assets/monstera-deliciosa.jpg"
+            alt="Analyzed plant sample"
+            class="top-match__img"
+          />
+        </div>
+
+        <div class="top-match__body">
+          <div class="diagnosis-results__badges">
+            <span class="match-badge">TOP MATCH</span>
+            <span class="severity-pill severity-pill--moderate" id="diagnosisSeverityBadge">MODERATE</span>
+            <span class="match-badge" id="diagnosisEppoBadge">EPPO: N/A</span>
+          </div>
+
+          <h3 class="top-match__name" id="diagnosisName">—</h3>
+          <p class="eppo-meta">
+            EPPO Code: <strong id="diagnosisEppoCode">—</strong> &nbsp;&middot;&nbsp;
+            <a
+              id="diagnosisEppoLink"
+              href="https://gd.eppo.int/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="eppo-meta__link"
+            >View on EPPO Global Database &#8599;</a>
+          </p>
+
+          <div class="confidence-block">
+            <div class="confidence-block__row">
+              <span class="confidence-block__label">Confidence</span>
+              <span class="confidence-block__value" id="diagnosisConfidence">0%</span>
+            </div>
+            <div
+              class="confidence-track"
+              id="diagnosisConfidenceTrack"
+              role="progressbar"
+              aria-valuenow="0"
+              aria-valuemin="0"
+              aria-valuemax="100"
+            >
+              <div class="confidence-fill" id="diagnosisConfidenceBar" data-target-width="0"></div>
+            </div>
+          </div>
+
+          <div class="top-match__actions">
+            <a href="reminders.html" class="btn-save-solid">
+              <span>Schedule Care Reminder</span>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M8 2v4" />
+                <path d="M16 2v4" />
+                <rect width="18" height="18" x="3" y="4" rx="2" />
+                <path d="M3 10h18" />
+              </svg>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pl@ntNet Similar Reference Images -->
+      <section class="reference-images" id="referenceImagesSection" aria-label="Pl@ntNet reference images" hidden>
+        <h3 class="other-matches__heading">Similar reference images (Pl@ntNet)</h3>
+        <div class="reference-images__grid" id="referenceImagesGrid"></div>
+      </section>
+
+      <!-- Other Possible Diseases -->
+      <section class="other-matches" id="otherDiseasesSection" aria-label="Other possible diseases" hidden>
+        <h3 class="other-matches__heading">Other possible diseases</h3>
+        <div class="other-matches__grid" id="otherDiseasesGrid"></div>
+      </section>
+
+      <p class="diagnosis-quota-note" id="diagnosisQuotaNote"></p>
+    </section>
+  </main>
+
+  <script src="js/disease.js"></script>
+</body>
+</html>
