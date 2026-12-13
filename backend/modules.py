@@ -1,10 +1,12 @@
-from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
+from flask_sqlalchemy import SQLAlchemy
 
 db = SQLAlchemy()
 
 
 class User(db.Model, UserMixin):
+    """Registered application user account."""
+
     __tablename__ = "users"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -14,6 +16,8 @@ class User(db.Model, UserMixin):
 
 
 class ScannedPlant(db.Model):
+    """Identified plant saved to a user's garden collection."""
+
     __tablename__ = "scanned_plant"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -27,6 +31,8 @@ class ScannedPlant(db.Model):
 
 
 class Reminder(db.Model):
+    """Scheduled plant care task for a user."""
+
     __tablename__ = "reminders"
 
     id = db.Column(db.Integer, primary_key=True)
