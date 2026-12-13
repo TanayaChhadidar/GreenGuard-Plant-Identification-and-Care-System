@@ -16,10 +16,14 @@ from modules import db, User, ScannedPlant, Reminder
 PLANTNET_API_KEY = os.environ.get("PLANTNET_API_KEY", "2b10ZWgG9bP6VL4KbUioD7ku")
 PLANTNET_API_URL = f"https://my-api.plantnet.org/v2/identify/all?api-key={PLANTNET_API_KEY}"
 
-# Disease Identification uses Kindwise / Plant.id v3 API
-# Docs: https://documenter.getpostman.com/view/24599534/2s93z5A4v2
-PLANT_ID_API_KEY = os.environ.get("PLANT_ID_API_KEY", "")
-PLANT_ID_HEALTH_URL = "https://plant.id/api/v3/health_assessment"
+# Disease Identification uses Kindwise Crop.health keyless trial endpoint (agents.kindwise.com)
+# or official endpoint if CROP_HEALTH_API_KEY is set
+CROP_HEALTH_API_KEY = os.environ.get("CROP_HEALTH_API_KEY", "")
+CROP_HEALTH_URL = (
+    "https://crop.kindwise.com/api/v1/identification"
+    if CROP_HEALTH_API_KEY
+    else "https://agents.kindwise.com/crop_health/identification"
+)
 
 app = Flask(__name__, static_folder=".", static_url_path="")
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "secret_key")
@@ -163,12 +167,20 @@ def identify_plant():
 
 
 # -----------------------------
-# DETECT PLANT DISEASE (Plant.id v3 / Kindwise)
+# DETECT PLANT DISEASE (Kindwise Crop.health Trial Proxy)
 # -----------------------------
+
+def _extract_text(value, fallback=""):
+    if isinstance(value, dict):
+        return value.get("value") or value.get("text") or fallback
+    if isinstance(value, list):
+        return ", ".join(str(v) for v in value if v) or fallback
+    return str(value) if value else fallback
+
 
 @app.route("/detect_disease", methods=["POST"])
 def detect_disease():
-    uploaded_files = request.files.getlist("plant_image") or request.files.getlist("images")
+    uploaded_files = request.files.getlist("image") or request.files.getlist("plant_image")
     if not uploaded_files:
         return jsonify({"error": "No image file provided"}), 400
 
@@ -181,38 +193,37 @@ def detect_disease():
     if not encoded_images:
         return jsonify({"error": "Uploaded image is empty"}), 400
 
-    if not PLANT_ID_API_KEY:
-        return jsonify({
-            "error": "PLANT_ID_API_KEY is not set. Get your Kindwise Plant.id v3 API key (https://admin.kindwise.com/) and set PLANT_ID_API_KEY."
-        }), 501
-
+    lang = (request.form.get("lang") or "en").strip() or "en"
     params = {
-        "details": "local_name,description,url,treatment,classification,common_names,cause",
-        "language": (request.form.get("lang") or "en").strip() or "en",
+        "details": "type,common_names,eppo_code,wiki_url,description,treatment,symptoms,severity,spreading",
+        "language": lang,
     }
     payload = {
         "images": encoded_images,
         "similar_images": True,
     }
-    headers = {
-        "Api-Key": PLANT_ID_API_KEY,
-        "Content-Type": "application/json",
-    }
+    headers = {"Content-Type": "application/json"}
+    if CROP_HEALTH_API_KEY:
+        headers["Api-Key"] = CROP_HEALTH_API_KEY
 
     try:
         response = requests.post(
-            PLANT_ID_HEALTH_URL,
+            CROP_HEALTH_URL,
             params=params,
             json=payload,
             headers=headers,
             timeout=30,
         )
 
-        if response.status_code in (400, 401, 403, 429):
-            err_msg = f"Plant.id API returned HTTP {response.status_code}."
+        if response.status_code in (400, 401, 402, 403, 429):
+            if response.status_code in (402, 429):
+                return jsonify({
+                    "error": "Kindwise free trial daily limit reached for this IP. Try again later or set CROP_HEALTH_API_KEY."
+                }), response.status_code
+            err_msg = f"Kindwise API returned HTTP {response.status_code}."
             try:
                 err_data = response.json()
-                err_msg = err_data.get("message") or err_data.get("error") or err_msg
+                err_msg = err_data.get("message") or err_data.get("error") or err_data.get("detail") or err_msg
             except Exception:
                 if response.text:
                     err_msg = response.text[:250]
@@ -222,84 +233,83 @@ def detect_disease():
         api_data = response.json()
 
         result = api_data.get("result") or {}
-        is_plant = (result.get("is_plant") or {}).get("binary", True)
-        if not is_plant:
-            return jsonify({"error": "The uploaded image does not appear to contain a plant."}), 400
+        is_plant_info = result.get("is_plant") or {}
+        if is_plant_info.get("binary") is False:
+            return jsonify({"error": "No plant or crop was detected in the image."}), 400
 
+        crop_suggestions = ((result.get("crop") or {}).get("suggestions")) or []
+        detected_crops = [
+            c.get("name")
+            for c in crop_suggestions[:3]
+            if c.get("name")
+        ]
+
+        disease_suggestions = ((result.get("disease") or {}).get("suggestions")) or []
         is_healthy_info = result.get("is_healthy") or {}
-        is_healthy = bool(is_healthy_info.get("binary", False))
-        is_healthy_prob = round((is_healthy_info.get("probability") or 0) * 100, 2)
-        suggestions = ((result.get("disease") or {}).get("suggestions")) or []
+        top_name = (disease_suggestions[0].get("name") or "").lower() if disease_suggestions else ""
+        if is_healthy_info.get("binary") is True or top_name == "healthy":
+            crop_health = "healthy"
+        elif disease_suggestions:
+            crop_health = "unhealthy"
+        else:
+            crop_health = "unknown"
 
-        disease_results = []
-        for item in suggestions[:3]:
+        diagnoses = []
+        for item in disease_suggestions[:3]:
             details = item.get("details") or {}
             treatment_obj = details.get("treatment") or {}
-            treatments = []
-            for key in ("biological", "chemical", "prevention"):
-                for step in (treatment_obj.get(key) or []):
-                    if step and step not in treatments:
-                        treatments.append(step)
+            biological = treatment_obj.get("biological") or []
+            chemical = treatment_obj.get("chemical") or []
+            prevention = treatment_obj.get("prevention") or []
 
-            classification = details.get("classification") or []
-            category = classification[0] if classification else "Plant Disease"
             prob = round((item.get("probability") or 0) * 100, 2)
-            severity = "high" if prob >= 70 else ("moderate" if prob >= 35 else "low")
+            severity_label = _extract_text(details.get("severity"))
+            if (item.get("name") or "").lower() == "healthy":
+                risk_level = "healthy"
+            elif prob >= 70:
+                risk_level = "high"
+            elif prob >= 35:
+                risk_level = "moderate"
+            else:
+                risk_level = "low"
 
-            similar_images = []
+            ref_images = []
             for img in (item.get("similar_images") or [])[:4]:
                 img_url = img.get("url_small") or img.get("url")
                 if img_url:
-                    similar_images.append({
+                    ref_images.append({
                         "url": img_url,
                         "citation": img.get("citation") or "",
                     })
 
-            raw_desc = details.get("description")
-            description = (
-                raw_desc.get("value") if isinstance(raw_desc, dict) else raw_desc
-            ) or "Review treatment guidance and monitor plant health."
-
-            disease_results.append({
-                "name": details.get("local_name") or item.get("name") or "Unknown Condition",
-                "scientific_name": item.get("name") or "",
-                "cause": details.get("cause") or "Pathogenic or environmental stress",
-                "category": category,
-                "severity": severity,
+            diagnoses.append({
+                "common_name": item.get("name") or "Unknown Condition",
+                "scientific_name": item.get("scientific_name") or "",
                 "confidence": prob,
-                "description": description,
+                "risk_level": risk_level,
+                "severity_text": severity_label,
+                "pathogen_type": details.get("type") or "Plant Health",
+                "eppo_code": details.get("eppo_code"),
+                "wiki_url": details.get("wiki_url") or "",
+                "description": _extract_text(details.get("description")),
+                "symptoms": _extract_text(details.get("symptoms")),
+                "spreading": _extract_text(details.get("spreading")),
                 "common_names": details.get("common_names") or [],
-                "treatments": treatments[:6],
-                "url": details.get("url") or "",
-                "images": similar_images,
+                "treatment_organic": "; ".join(biological) if isinstance(biological, list) else _extract_text(biological),
+                "treatment_chemical": "; ".join(chemical) if isinstance(chemical, list) else _extract_text(chemical),
+                "preventive_measures": prevention if isinstance(prevention, list) else ([str(prevention)] if prevention else []),
+                "images": ref_images,
             })
-
-        if is_healthy and not disease_results:
-            disease_results.append({
-                "name": "Healthy Plant Foliage",
-                "scientific_name": "Healthy",
-                "cause": "No disease pathogens detected",
-                "category": "Healthy",
-                "severity": "healthy",
-                "confidence": is_healthy_prob or 95.0,
-                "description": "The analyzed plant photo appears healthy with no significant signs of disease or pest damage.",
-                "common_names": [],
-                "treatments": ["Continue regular watering, light, and preventive care schedule."],
-                "url": "",
-                "images": [],
-            })
-
-        if not disease_results:
-            return jsonify({"error": "No disease matches found."}), 404
 
         return jsonify({
-            "is_healthy": is_healthy,
-            "is_healthy_probability": is_healthy_prob,
-            "results": disease_results,
+            "crop_health": crop_health,
+            "crops": detected_crops,
+            "access_token": api_data.get("access_token") or "",
+            "results": diagnoses,
         })
 
     except requests.exceptions.RequestException as e:
-        return jsonify({"error": f"Plant.id Disease API request failed: {str(e)}"}), 502
+        return jsonify({"error": f"Kindwise Disease API request failed: {str(e)}"}), 502
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
