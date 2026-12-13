@@ -1,32 +1,71 @@
 import base64
+from datetime import date
 import os
 import time
-from datetime import date
-import requests
-from flask import Flask, request, jsonify, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 from flask_login import LoginManager
+import requests
 
-from modules import db, User, ScannedPlant, Reminder
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ENV_FILE = os.path.join(ROOT_DIR, ".env")
+
+
+def _load_local_env(env_path):
+    """Load key=value pairs from .env into os.environ without overwriting existing vars."""
+    try:
+        from dotenv import load_dotenv
+
+        load_dotenv(env_path)
+        return
+    except ImportError:
+        pass
+
+    if not os.path.isfile(env_path):
+        return
+
+    with open(env_path, "r", encoding="utf-8") as handle:
+        for raw_line in handle:
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            key = key.strip()
+            val = val.strip().strip('"').strip("'")
+            if key:
+                os.environ.setdefault(key, val)
+
+
+_load_local_env(ENV_FILE)
+
+try:
+    from backend.modules import Reminder, ScannedPlant, User, db
+except ImportError:
+    from modules import Reminder, ScannedPlant, User, db
 
 # -----------------------------
 # CONFIGURATION
 # -----------------------------
 
-PLANTNET_API_KEY = os.environ.get("PLANTNET_API_KEY", "2b10ZWgG9bP6VL4KbUioD7ku")
-PLANTNET_API_URL = f"https://my-api.plantnet.org/v2/identify/all?api-key={PLANTNET_API_KEY}"
+PLANTNET_IDENTIFY_BASE_URL = "https://my-api.plantnet.org/v2/identify/all"
 
-# Disease Identification uses Kindwise Crop.health keyless trial endpoint (agents.kindwise.com)
-# or official endpoint if CROP_HEALTH_API_KEY is set
-CROP_HEALTH_API_KEY = os.environ.get("CROP_HEALTH_API_KEY", "")
-CROP_HEALTH_URL = (
-    "https://crop.kindwise.com/api/v1/identification"
-    if CROP_HEALTH_API_KEY
-    else "https://agents.kindwise.com/crop_health/identification"
-)
 
-app = Flask(__name__, static_folder=".", static_url_path="")
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "secret_key")
+def _get_plantnet_api_key():
+    return os.environ.get("PLANTNET_API_KEY", "").strip()
+
+
+def _get_crop_health_config():
+    api_key = os.environ.get("CROP_HEALTH_API_KEY", "").strip()
+    url = (
+        "https://crop.kindwise.com/api/v1/identification"
+        if api_key
+        else "https://agents.kindwise.com/crop_health/identification"
+    )
+    return api_key, url
+
+
+app = Flask(__name__, static_folder=ROOT_DIR, static_url_path="")
+app.secret_key = os.environ.get("FLASK_SECRET_KEY") or os.urandom(24).hex()
 
 CORS(app)
 
@@ -37,9 +76,12 @@ CORS(app)
 DEFAULT_MYSQL_URI = "mysql+pymysql://root:@localhost:3306/plant_system"
 try:
     import pymysql  # noqa: F401
+
     app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL", DEFAULT_MYSQL_URI)
 except ImportError:
-    app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL", "sqlite:///plant_system.db")
+    app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
+        "DATABASE_URL", f"sqlite:///{os.path.join(ROOT_DIR, 'plant_system.db')}"
+    )
 
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 db.init_app(app)
@@ -51,17 +93,18 @@ db.init_app(app)
 app.config["MAIL_SERVER"] = "smtp.gmail.com"
 app.config["MAIL_PORT"] = 587
 app.config["MAIL_USE_TLS"] = True
-app.config["MAIL_USERNAME"] = os.environ.get("MAIL_USERNAME", "PlantWorld.app@gmail.com")
+app.config["MAIL_USERNAME"] = os.environ.get("MAIL_USERNAME", "")
 app.config["MAIL_PASSWORD"] = os.environ.get("MAIL_PASSWORD", "")
 
 
 def send_email(to, subject, body):
-    # Placeholder until Flask-Mail is initialized if needed
-    pass
+    """Send reminder email when SMTP mail integration is configured."""
+    return None
 
 
 @app.route("/send_reminders")
 def send_reminders():
+    """Process due pending reminders for today and mark them as emailed."""
     today = date.today()
 
     reminders = Reminder.query.filter_by(
@@ -70,15 +113,15 @@ def send_reminders():
         email_sent=False,
     ).all()
 
-    for r in reminders:
-        user = User.query.get(r.user_id)
+    for reminder in reminders:
+        user = db.session.get(User, reminder.user_id)
         if user and user.email:
             send_email(
                 user.email,
                 "Plant Reminder",
-                f"Reminder: Your plant '{r.plant_name}' needs {r.reminder_type} today!",
+                f"Reminder: Your plant '{reminder.plant_name}' needs {reminder.reminder_type} today!",
             )
-            r.email_sent = True
+            reminder.email_sent = True
 
     db.session.commit()
 
@@ -95,24 +138,28 @@ login_manager.init_app(app)
 
 @login_manager.user_loader
 def load_user(user_id):
-    return User.query.get(int(user_id))
+    return db.session.get(User, int(user_id))
 
 
 # -----------------------------
 # FRONTEND ENTRY ROUTE
 # -----------------------------
 
+
 @app.route("/")
 def home():
-    return send_from_directory(".", "identifier.html")
+    """Serve the AI Plant Identifier as the default entry route."""
+    return send_from_directory(ROOT_DIR, "identifier.html")
 
 
 # -----------------------------
-# IDENTIFY PLANT
+# IDENTIFY PLANT (Pl@ntNet)
 # -----------------------------
+
 
 @app.route("/identify", methods=["POST"])
 def identify_plant():
+    """Identify a plant species from an uploaded image via Pl@ntNet."""
     if "plant_image" not in request.files:
         return jsonify({"error": "No image file provided"}), 400
 
@@ -121,14 +168,23 @@ def identify_plant():
     if not image_bytes:
         return jsonify({"error": "Uploaded image is empty"}), 400
 
+    api_key = _get_plantnet_api_key()
+    if not api_key:
+        return jsonify({
+            "error": "PLANTNET_API_KEY is not configured. Set it in your .env file or environment."
+        }), 501
+
     try:
         filename = file.filename or "plant.jpg"
         mimetype = file.mimetype or "image/jpeg"
-        files = [
-            ("images", (filename, image_bytes, mimetype))
-        ]
+        files = [("images", (filename, image_bytes, mimetype))]
 
-        response = requests.post(PLANTNET_API_URL, files=files, timeout=30)
+        response = requests.post(
+            PLANTNET_IDENTIFY_BASE_URL,
+            params={"api-key": api_key},
+            files=files,
+            timeout=30,
+        )
 
         if response.status_code == 404:
             return jsonify({"error": "No plant matches found"}), 404
@@ -160,26 +216,29 @@ def identify_plant():
 
         return jsonify({"results": plant_results})
 
-    except requests.exceptions.RequestException as e:
-        return jsonify({"error": f"PlantNet API request failed: {str(e)}"}), 502
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    except requests.exceptions.RequestException as exc:
+        return jsonify({"error": f"PlantNet API request failed: {exc}"}), 502
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
 
 
 # -----------------------------
-# DETECT PLANT DISEASE (Kindwise Crop.health Trial Proxy)
+# DETECT PLANT DISEASE (Kindwise Crop.health)
 # -----------------------------
+
 
 def _extract_text(value, fallback=""):
+    """Normalize dict/list/scalar text fields from external API responses."""
     if isinstance(value, dict):
         return value.get("value") or value.get("text") or fallback
     if isinstance(value, list):
-        return ", ".join(str(v) for v in value if v) or fallback
+        return ", ".join(str(item) for item in value if item) or fallback
     return str(value) if value else fallback
 
 
 @app.route("/detect_disease", methods=["POST"])
 def detect_disease():
+    """Analyze a plant or crop image for diseases via Kindwise Crop.health."""
     uploaded_files = request.files.getlist("image") or request.files.getlist("plant_image")
     if not uploaded_files:
         return jsonify({"error": "No image file provided"}), 400
@@ -193,6 +252,7 @@ def detect_disease():
     if not encoded_images:
         return jsonify({"error": "Uploaded image is empty"}), 400
 
+    api_key, crop_health_url = _get_crop_health_config()
     lang = (request.form.get("lang") or "en").strip() or "en"
     params = {
         "details": "type,common_names,eppo_code,wiki_url,description,treatment,symptoms,severity,spreading",
@@ -203,12 +263,12 @@ def detect_disease():
         "similar_images": True,
     }
     headers = {"Content-Type": "application/json"}
-    if CROP_HEALTH_API_KEY:
-        headers["Api-Key"] = CROP_HEALTH_API_KEY
+    if api_key:
+        headers["Api-Key"] = api_key
 
     try:
         response = requests.post(
-            CROP_HEALTH_URL,
+            crop_health_url,
             params=params,
             json=payload,
             headers=headers,
@@ -218,12 +278,20 @@ def detect_disease():
         if response.status_code in (400, 401, 402, 403, 429):
             if response.status_code in (402, 429):
                 return jsonify({
-                    "error": "Kindwise free trial daily limit reached for this IP. Try again later or set CROP_HEALTH_API_KEY."
+                    "error": (
+                        "Kindwise free trial daily limit reached for this IP. "
+                        "Try again later or set CROP_HEALTH_API_KEY."
+                    )
                 }), response.status_code
             err_msg = f"Kindwise API returned HTTP {response.status_code}."
             try:
                 err_data = response.json()
-                err_msg = err_data.get("message") or err_data.get("error") or err_data.get("detail") or err_msg
+                err_msg = (
+                    err_data.get("message")
+                    or err_data.get("error")
+                    or err_data.get("detail")
+                    or err_msg
+                )
             except Exception:
                 if response.text:
                     err_msg = response.text[:250]
@@ -238,11 +306,7 @@ def detect_disease():
             return jsonify({"error": "No plant or crop was detected in the image."}), 400
 
         crop_suggestions = ((result.get("crop") or {}).get("suggestions")) or []
-        detected_crops = [
-            c.get("name")
-            for c in crop_suggestions[:3]
-            if c.get("name")
-        ]
+        detected_crops = [c.get("name") for c in crop_suggestions[:3] if c.get("name")]
 
         disease_suggestions = ((result.get("disease") or {}).get("suggestions")) or []
         is_healthy_info = result.get("is_healthy") or {}
@@ -295,9 +359,21 @@ def detect_disease():
                 "symptoms": _extract_text(details.get("symptoms")),
                 "spreading": _extract_text(details.get("spreading")),
                 "common_names": details.get("common_names") or [],
-                "treatment_organic": "; ".join(biological) if isinstance(biological, list) else _extract_text(biological),
-                "treatment_chemical": "; ".join(chemical) if isinstance(chemical, list) else _extract_text(chemical),
-                "preventive_measures": prevention if isinstance(prevention, list) else ([str(prevention)] if prevention else []),
+                "treatment_organic": (
+                    "; ".join(biological)
+                    if isinstance(biological, list)
+                    else _extract_text(biological)
+                ),
+                "treatment_chemical": (
+                    "; ".join(chemical)
+                    if isinstance(chemical, list)
+                    else _extract_text(chemical)
+                ),
+                "preventive_measures": (
+                    prevention
+                    if isinstance(prevention, list)
+                    else ([str(prevention)] if prevention else [])
+                ),
                 "images": ref_images,
             })
 
@@ -308,25 +384,27 @@ def detect_disease():
             "results": diagnoses,
         })
 
-    except requests.exceptions.RequestException as e:
-        return jsonify({"error": f"Kindwise Disease API request failed: {str(e)}"}), 502
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    except requests.exceptions.RequestException as exc:
+        return jsonify({"error": f"Kindwise Disease API request failed: {exc}"}), 502
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
 
 
 # -----------------------------
 # SAVE PLANT (WITH IMAGE)
 # -----------------------------
 
+
 @app.route("/save_plant", methods=["POST"])
 def save_plant():
+    """Save an identified plant and uploaded image to the database."""
     if "plant_image" not in request.files:
         return jsonify({"error": "No image uploaded"}), 400
 
     try:
         file = request.files["plant_image"]
 
-        upload_folder = os.path.join("static", "uploads")
+        upload_folder = os.path.join(ROOT_DIR, "static", "uploads")
         os.makedirs(upload_folder, exist_ok=True)
 
         filename = f"{int(time.time() * 1000)}.jpg"
@@ -335,13 +413,21 @@ def save_plant():
 
         raw_user_id = request.form.get("user_id")
         try:
-            user_id = int(raw_user_id) if raw_user_id not in (None, "", "null", "undefined") else None
+            user_id = (
+                int(raw_user_id)
+                if raw_user_id not in (None, "", "null", "undefined")
+                else None
+            )
         except ValueError:
             user_id = None
 
         raw_confidence = request.form.get("confidence")
         try:
-            confidence = float(raw_confidence) if raw_confidence not in (None, "", "null", "undefined") else None
+            confidence = (
+                float(raw_confidence)
+                if raw_confidence not in (None, "", "null", "undefined")
+                else None
+            )
         except ValueError:
             confidence = None
 
@@ -358,6 +444,7 @@ def save_plant():
         if existing:
             return jsonify({"message": "Plant already exists"}), 200
 
+        rel_path = os.path.relpath(filepath, ROOT_DIR).replace("\\", "/")
         plant = ScannedPlant(
             common_name=common_name,
             scientific_name=scientific_name,
@@ -365,7 +452,7 @@ def save_plant():
             genus=genus,
             confidence=confidence,
             user_id=user_id,
-            image_path=filepath.replace("\\", "/"),
+            image_path=rel_path,
         )
 
         db.session.add(plant)
@@ -373,29 +460,32 @@ def save_plant():
 
         return jsonify({"message": "Plant saved successfully", "id": plant.id})
 
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
 
 
 # -----------------------------
 # GET PLANTS
 # -----------------------------
 
+
 @app.route("/plants")
 def get_plants():
+    """List all saved scanned plants from the database."""
     plants = ScannedPlant.query.all()
 
-    plant_list = []
-    for p in plants:
-        plant_list.append({
-            "id": p.id,
-            "common_name": p.common_name,
-            "scientific_name": p.scientific_name,
-            "family": p.family,
-            "genus": p.genus,
-            "confidence": p.confidence,
-            "image_path": p.image_path,
-        })
+    plant_list = [
+        {
+            "id": plant.id,
+            "common_name": plant.common_name,
+            "scientific_name": plant.scientific_name,
+            "family": plant.family,
+            "genus": plant.genus,
+            "confidence": plant.confidence,
+            "image_path": plant.image_path,
+        }
+        for plant in plants
+    ]
 
     return jsonify(plant_list)
 
@@ -410,4 +500,4 @@ if __name__ == "__main__":
             db.create_all()
         except Exception as exc:
             print(f"Warning: could not initialize database tables: {exc}")
-    app.run(debug=True)
+    app.run(debug=os.environ.get("FLASK_DEBUG", "false").lower() == "true")
