@@ -14,6 +14,8 @@ from modules import db, User, ScannedPlant, Reminder
 
 PLANTNET_API_KEY = os.environ.get("PLANTNET_API_KEY", "2b10ZWgG9bP6VL4KbUioD7ku")
 PLANTNET_API_URL = f"https://my-api.plantnet.org/v2/identify/all?api-key={PLANTNET_API_KEY}"
+PLANTNET_DISEASES_LIST_URL = "https://my-api.plantnet.org/v2/diseases"
+PLANTNET_DISEASES_IDENTIFY_URL = "https://my-api.plantnet.org/v2/diseases/identify"
 
 app = Flask(__name__, static_folder=".", static_url_path="")
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "secret_key")
@@ -152,6 +154,128 @@ def identify_plant():
 
     except requests.exceptions.RequestException as e:
         return jsonify({"error": f"PlantNet API request failed: {str(e)}"}), 502
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+# -----------------------------
+# DETECT PLANT DISEASE (Pl@ntNet)
+# -----------------------------
+
+ALLOWED_ORGANS = {"leaf", "flower", "fruit", "bark", "auto"}
+
+
+@app.route("/diseases", methods=["GET"])
+def list_plant_diseases():
+    prefix = request.args.get("prefix", "").strip()
+    params = {"api-key": PLANTNET_API_KEY}
+    if prefix:
+        params["prefix"] = prefix
+
+    try:
+        response = requests.get(PLANTNET_DISEASES_LIST_URL, params=params, timeout=20)
+        response.raise_for_status()
+        return jsonify(response.json())
+    except requests.exceptions.RequestException as e:
+        return jsonify({"error": f"Pl@ntNet diseases list failed: {str(e)}"}), 502
+
+
+@app.route("/detect_disease", methods=["POST"])
+def detect_disease():
+    uploaded_files = request.files.getlist("plant_image") or request.files.getlist("images")
+    if not uploaded_files:
+        return jsonify({"error": "No image file provided"}), 400
+
+    uploaded_files = uploaded_files[:5]
+
+    files = []
+    for idx, file in enumerate(uploaded_files):
+        image_bytes = file.read()
+        if not image_bytes:
+            continue
+        mimetype = file.mimetype if file.mimetype in ("image/jpeg", "image/png") else "image/jpeg"
+        ext = "png" if mimetype == "image/png" else "jpg"
+        filename = file.filename or f"plant_{idx + 1}.{ext}"
+        files.append(("images", (filename, image_bytes, mimetype)))
+
+    if not files:
+        return jsonify({"error": "Uploaded image is empty"}), 400
+
+    organ = (request.form.get("organ") or "auto").strip().lower()
+    if organ not in ALLOWED_ORGANS:
+        organ = "auto"
+
+    lang = (request.form.get("lang") or "en").strip() or "en"
+
+    params = {
+        "api-key": PLANTNET_API_KEY,
+        "lang": lang,
+        "include-related-images": "true",
+        "nb-results": "3",
+    }
+
+    form_data = [("organs", organ) for _ in files] if organ != "auto" else None
+
+    try:
+        response = requests.post(
+            PLANTNET_DISEASES_IDENTIFY_URL,
+            params=params,
+            files=files,
+            data=form_data,
+            timeout=30,
+        )
+
+        if response.status_code in (400, 404):
+            err_msg = "No plant disease matches found."
+            try:
+                err_payload = response.json()
+                err_msg = err_payload.get("message") or err_msg
+            except Exception:
+                pass
+            return jsonify({"error": err_msg}), response.status_code
+
+        response.raise_for_status()
+        api_data = response.json()
+
+        raw_results = api_data.get("results") or []
+        if not raw_results:
+            return jsonify({"error": "No plant disease matches found."}), 404
+
+        disease_results = []
+        for item in raw_results[:3]:
+            eppo_code = item.get("name") or "N/A"
+            description = item.get("description") or eppo_code
+            confidence = round((item.get("score") or 0) * 100, 2)
+            severity = "high" if confidence >= 70 else ("moderate" if confidence >= 35 else "low")
+
+            related_images = []
+            for img in (item.get("images") or [])[:4]:
+                url_obj = img.get("url") or {}
+                img_url = url_obj.get("m") or url_obj.get("s") or url_obj.get("o")
+                if img_url:
+                    related_images.append({
+                        "url": img_url,
+                        "organ": img.get("organ") or "",
+                        "citation": img.get("citation") or "",
+                    })
+
+            disease_results.append({
+                "eppo_code": eppo_code,
+                "name": description,
+                "confidence": confidence,
+                "severity": severity,
+                "images": related_images,
+            })
+
+        return jsonify({
+            "results": disease_results,
+            "language": api_data.get("language", lang),
+            "version": api_data.get("version"),
+            "remaining_requests": api_data.get("remainingIdentificationRequests"),
+        })
+
+    except requests.exceptions.RequestException as e:
+        return jsonify({"error": f"Pl@ntNet Disease API request failed: {str(e)}"}), 502
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
