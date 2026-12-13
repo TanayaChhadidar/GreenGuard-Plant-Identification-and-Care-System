@@ -177,7 +177,7 @@ def list_plant_diseases():
         response.raise_for_status()
         return jsonify(response.json())
     except requests.exceptions.RequestException as e:
-        return jsonify({"error": f"Pl@ntNet diseases list failed: {str(e)}"}), 502
+        return jsonify({"error": f"Diseases list failed: {str(e)}"}), 502
 
 
 @app.route("/detect_disease", methods=["POST"])
@@ -275,7 +275,7 @@ def detect_disease():
         })
 
     except requests.exceptions.RequestException as e:
-        return jsonify({"error": f"Pl@ntNet Disease API request failed: {str(e)}"}), 502
+        return jsonify({"error": f" Disease API request failed: {str(e)}"}), 502
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 

@@ -410,7 +410,7 @@
     if (diagnosisQuotaNote) {
       diagnosisQuotaNote.textContent =
         typeof data.remaining_requests === 'number'
-          ? 'Pl@ntNet daily quota remaining: ' + data.remaining_requests + ' requests'
+          ? 'Daily quota remaining: ' + data.remaining_requests + ' requests'
           : '';
     }
 
@@ -556,7 +556,7 @@
           );
         }
 
-        showBanner('success', 'Pl@ntNet disease identification completed.');
+        showBanner('success', 'Disease identification completed.');
         renderDiagnosis(data);
       } catch (err) {
         showBanner('error', (err && err.message) || 'Disease detection failed. Please try again.');
