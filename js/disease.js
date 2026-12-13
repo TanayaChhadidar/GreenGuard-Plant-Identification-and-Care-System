@@ -1,8 +1,8 @@
 /**
  * Plant World (GreenGuard) — Plant Disease Detection Logic
  * Handles image upload (file picker & drag-and-drop), live WebRTC camera preview,
- * photo capture onto canvas, POST /detect_disease (Plant.id v3 Health Assessment),
- * and rendering diagnosis, treatment steps, and similar images.
+ * photo capture onto canvas, and POST /detect_disease (Kindwise Crop.health keyless trial)
+ * integration with rendering of detected crops, symptoms, treatments, and reference images.
  */
 
 (function () {
@@ -33,18 +33,33 @@
   const diseaseBanner = document.getElementById('diseaseBanner');
 
   const diagnosisResultSection = document.getElementById('diagnosisResultSection');
+  const cropHealthBadge = document.getElementById('cropHealthBadge');
+  const predictedCropsText = document.getElementById('predictedCropsText');
+
+  const primaryDiagnosisCard = document.getElementById('primaryDiagnosisCard');
   const diagnosisImage = document.getElementById('diagnosisImage');
-  const diagnosisSeverityBadge = document.getElementById('diagnosisSeverityBadge');
-  const diagnosisCategoryBadge = document.getElementById('diagnosisCategoryBadge');
+  const diagnosisRiskBadge = document.getElementById('diagnosisRiskBadge');
+  const diagnosisPathogenBadge = document.getElementById('diagnosisPathogenBadge');
+  const diagnosisEppoBadge = document.getElementById('diagnosisEppoBadge');
   const diagnosisName = document.getElementById('diagnosisName');
-  const diagnosisCause = document.getElementById('diagnosisCause');
+  const diagnosisScientific = document.getElementById('diagnosisScientific');
   const diagnosisDescription = document.getElementById('diagnosisDescription');
   const diagnosisConfidence = document.getElementById('diagnosisConfidence');
   const diagnosisConfidenceTrack = document.getElementById('diagnosisConfidenceTrack');
   const diagnosisConfidenceBar = document.getElementById('diagnosisConfidenceBar');
-  const diagnosisLearnMoreLink = document.getElementById('diagnosisLearnMoreLink');
-  const diagnosisCommonNamesList = document.getElementById('diagnosisCommonNamesList');
-  const diagnosisTreatmentList = document.getElementById('diagnosisTreatmentList');
+  const diagnosisWikiLink = document.getElementById('diagnosisWikiLink');
+
+  const diagnosisDetailsGrid = document.getElementById('diagnosisDetailsGrid');
+  const diagnosisSymptomsText = document.getElementById('diagnosisSymptomsText');
+  const diagnosisSpreadingText = document.getElementById('diagnosisSpreadingText');
+  const diagnosisOverviewList = document.getElementById('diagnosisOverviewList');
+  const treatmentOrganicBox = document.getElementById('treatmentOrganicBox');
+  const treatmentOrganicText = document.getElementById('treatmentOrganicText');
+  const treatmentChemicalBox = document.getElementById('treatmentChemicalBox');
+  const treatmentChemicalText = document.getElementById('treatmentChemicalText');
+  const preventiveHeading = document.getElementById('preventiveHeading');
+  const diagnosisPreventionList = document.getElementById('diagnosisPreventionList');
+
   const referenceImagesSection = document.getElementById('referenceImagesSection');
   const referenceImagesGrid = document.getElementById('referenceImagesGrid');
   const otherDiseasesSection = document.getElementById('otherDiseasesSection');
@@ -54,6 +69,10 @@
   let activeStream = null;
   let currentFileName = 'monstera-deliciosa.jpg';
   let currentImageBlob = null;
+
+  function formatLabel(value) {
+    return String(value || 'unknown').replace(/_/g, ' ').toUpperCase();
+  }
 
   function showBanner(type, message) {
     if (!diseaseBanner) return;
@@ -121,7 +140,7 @@
       previewImage.style.display = 'none';
 
       if (previewTitle) previewTitle.textContent = 'Camera preview';
-      if (previewHint) previewHint.textContent = 'Center the affected leaf or stem in the frame.';
+      if (previewHint) previewHint.textContent = 'Center the affected leaf or crop in sharp focus.';
       if (toggleCameraLabel) toggleCameraLabel.textContent = 'Stop Camera';
       setStatusChip('CAMERA ON', false);
     } catch (err) {
@@ -212,7 +231,7 @@
   function populateList(listEl, items, fallbackText) {
     if (!listEl) return;
     listEl.innerHTML = '';
-    const list = Array.isArray(items) && items.length > 0 ? items : [fallbackText];
+    const list = Array.isArray(items) && items.length > 0 ? items : (fallbackText ? [fallbackText] : []);
     list.forEach(function (entry) {
       const li = document.createElement('li');
       li.textContent = entry;
@@ -230,7 +249,7 @@
     const img = document.createElement('img');
     img.className = 'reference-card__img';
     img.src = imgData.url;
-    img.alt = diseaseName + ' reference image';
+    img.alt = diseaseName + ' reference photo';
     img.loading = 'lazy';
     media.appendChild(img);
     card.appendChild(media);
@@ -258,7 +277,7 @@
 
     const nameEl = document.createElement('h4');
     nameEl.className = 'alt-match__name';
-    nameEl.textContent = disease.name || 'Secondary Condition';
+    nameEl.textContent = disease.common_name || 'Predicted Condition';
 
     const confNum = Math.round((Number(disease.confidence) || 0) * 100) / 100;
     const pillEl = document.createElement('span');
@@ -268,23 +287,25 @@
     topRow.appendChild(nameEl);
     topRow.appendChild(pillEl);
 
-    const causeEl = document.createElement('p');
-    causeEl.className = 'alt-match__scientific';
-    causeEl.textContent = disease.cause || 'Pathogenic or environmental stress';
+    const sciEl = document.createElement('p');
+    sciEl.className = 'alt-match__scientific';
+    sciEl.textContent = disease.scientific_name || disease.pathogen_type || 'Plant Health';
 
-    const catEl = document.createElement('p');
-    catEl.className = 'alt-match__taxonomy';
-    catEl.style.marginBottom = disease.url ? '12px' : '0';
-    catEl.textContent = 'Category: ' + (disease.category || 'Plant Disease');
+    const metaEl = document.createElement('p');
+    metaEl.className = 'alt-match__taxonomy';
+    metaEl.style.marginBottom = disease.wiki_url ? '12px' : '0';
+    const parts = ['Type: ' + (disease.pathogen_type || 'Plant Health')];
+    if (disease.eppo_code) parts.push('EPPO: ' + disease.eppo_code);
+    metaEl.textContent = parts.join(' \u00A0\u00B7\u00A0 ');
 
     wrapper.appendChild(topRow);
-    wrapper.appendChild(causeEl);
-    wrapper.appendChild(catEl);
+    wrapper.appendChild(sciEl);
+    wrapper.appendChild(metaEl);
     article.appendChild(wrapper);
 
-    if (disease.url) {
+    if (disease.wiki_url) {
       const link = document.createElement('a');
-      link.href = disease.url;
+      link.href = disease.wiki_url;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.className = 'btn-outline alt-match__btn';
@@ -296,48 +317,92 @@
   }
 
   function renderDiagnosis(data) {
-    const results = data && Array.isArray(data.results) ? data.results : [];
-    if (results.length === 0 || !diagnosisResultSection) return;
+    if (!diagnosisResultSection) return;
+
+    const cropHealth = (data.crop_health || 'unknown').toLowerCase();
+    if (cropHealthBadge) {
+      cropHealthBadge.className = 'severity-pill';
+      if (cropHealth === 'healthy') {
+        cropHealthBadge.classList.add('severity-pill--healthy');
+      } else if (cropHealth === 'unhealthy') {
+        cropHealthBadge.classList.add('severity-pill--high');
+      } else {
+        cropHealthBadge.classList.add('severity-pill--unknown');
+      }
+      cropHealthBadge.textContent = formatLabel(cropHealth);
+    }
+
+    const crops = Array.isArray(data.crops) ? data.crops : [];
+    if (predictedCropsText) {
+      predictedCropsText.textContent =
+        crops.length > 0
+          ? 'Detected crop: ' + crops.join(', ')
+          : 'Detected crop: Not identified';
+    }
+
+    const results = Array.isArray(data.results) ? data.results : [];
+    if (results.length === 0) {
+      if (primaryDiagnosisCard) primaryDiagnosisCard.hidden = true;
+      if (diagnosisDetailsGrid) diagnosisDetailsGrid.hidden = true;
+      if (referenceImagesSection) referenceImagesSection.hidden = true;
+      if (otherDiseasesSection) otherDiseasesSection.hidden = true;
+      diagnosisResultSection.hidden = false;
+      diagnosisResultSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
 
     const primary = results[0];
     const previewSrc = previewImage ? previewImage.getAttribute('src') : 'assets/monstera-deliciosa.jpg';
     const confidence = Math.min(100, Math.max(0, Math.round((Number(primary.confidence) || 0) * 100) / 100));
-    const severity = (primary.severity || 'moderate').toLowerCase();
+    const riskLevel = (primary.risk_level || 'moderate').toLowerCase();
+
+    if (primaryDiagnosisCard) primaryDiagnosisCard.hidden = false;
+    if (diagnosisDetailsGrid) diagnosisDetailsGrid.hidden = false;
 
     if (diagnosisImage && previewSrc) {
       diagnosisImage.src = previewSrc;
-      diagnosisImage.alt = (primary.name || 'Plant') + ' scanned sample';
+      diagnosisImage.alt = (primary.common_name || 'Plant') + ' scanned sample';
     }
 
-    if (diagnosisSeverityBadge) {
-      diagnosisSeverityBadge.className = 'severity-pill';
-      if (severity === 'healthy') {
-        diagnosisSeverityBadge.classList.add('severity-pill--healthy');
-        diagnosisSeverityBadge.textContent = 'HEALTHY';
-      } else if (severity === 'high') {
-        diagnosisSeverityBadge.classList.add('severity-pill--high');
-        diagnosisSeverityBadge.textContent = 'HIGH CONFIDENCE';
-      } else if (severity === 'low') {
-        diagnosisSeverityBadge.classList.add('severity-pill--healthy');
-        diagnosisSeverityBadge.textContent = 'LOW RISK';
+    if (diagnosisRiskBadge) {
+      diagnosisRiskBadge.className = 'severity-pill';
+      if (riskLevel === 'healthy') {
+        diagnosisRiskBadge.classList.add('severity-pill--healthy');
+        diagnosisRiskBadge.textContent = 'HEALTHY';
+      } else if (riskLevel === 'high') {
+        diagnosisRiskBadge.classList.add('severity-pill--high');
+        diagnosisRiskBadge.textContent = 'HIGH CONFIDENCE';
+      } else if (riskLevel === 'low') {
+        diagnosisRiskBadge.classList.add('severity-pill--healthy');
+        diagnosisRiskBadge.textContent = 'LOW PROBABILITY';
       } else {
-        diagnosisSeverityBadge.classList.add('severity-pill--moderate');
-        diagnosisSeverityBadge.textContent = 'MODERATE RISK';
+        diagnosisRiskBadge.classList.add('severity-pill--moderate');
+        diagnosisRiskBadge.textContent = 'MODERATE MATCH';
       }
     }
 
-    if (diagnosisCategoryBadge) {
-      diagnosisCategoryBadge.textContent = (primary.category || 'Plant Disease').toUpperCase();
+    if (diagnosisPathogenBadge) {
+      diagnosisPathogenBadge.textContent = formatLabel(primary.pathogen_type || 'Plant Health');
     }
+
+    if (diagnosisEppoBadge) {
+      if (primary.eppo_code) {
+        diagnosisEppoBadge.textContent = 'EPPO: ' + primary.eppo_code;
+        diagnosisEppoBadge.hidden = false;
+      } else {
+        diagnosisEppoBadge.hidden = true;
+      }
+    }
+
     if (diagnosisName) {
-      diagnosisName.textContent = primary.name || 'Unknown Condition';
+      diagnosisName.textContent = primary.common_name || 'Unknown Condition';
     }
-    if (diagnosisCause) {
-      diagnosisCause.textContent = primary.cause || 'Environmental or pathogenic stress';
+    if (diagnosisScientific) {
+      diagnosisScientific.textContent = primary.scientific_name || primary.pathogen_type || '';
     }
     if (diagnosisDescription) {
       diagnosisDescription.textContent =
-        primary.description || 'Review the treatment guidance and monitor foliage closely.';
+        primary.description || 'Review the symptoms and care guidance below.';
     }
     if (diagnosisConfidence) {
       diagnosisConfidence.textContent = confidence + '%';
@@ -350,52 +415,76 @@
       diagnosisConfidenceBar.setAttribute('data-target-width', String(confidence));
     }
 
-    if (diagnosisLearnMoreLink) {
-      if (primary.url) {
-        diagnosisLearnMoreLink.href = primary.url;
-        diagnosisLearnMoreLink.hidden = false;
+    if (diagnosisWikiLink) {
+      if (primary.wiki_url) {
+        diagnosisWikiLink.href = primary.wiki_url;
+        diagnosisWikiLink.hidden = false;
       } else {
-        diagnosisLearnMoreLink.hidden = true;
+        diagnosisWikiLink.hidden = true;
       }
     }
 
-    const overviewItems = [];
-    if (typeof data.is_healthy === 'boolean') {
-      overviewItems.push(
-        'Overall plant health check: ' +
-          (data.is_healthy ? 'Healthy' : 'Issue detected') +
-          (typeof data.is_healthy_probability === 'number'
-            ? ' (' + data.is_healthy_probability + '% healthy score)'
-            : '')
-      );
+    if (diagnosisSymptomsText) {
+      diagnosisSymptomsText.textContent = primary.symptoms ? 'Symptoms: ' + primary.symptoms : '';
     }
-    if (primary.scientific_name && primary.scientific_name !== primary.name) {
-      overviewItems.push('Pathogen / Class name: ' + primary.scientific_name);
+    if (diagnosisSpreadingText) {
+      diagnosisSpreadingText.textContent = primary.spreading ? 'Spreading: ' + primary.spreading : '';
+    }
+
+    const overviewItems = [];
+    if (primary.severity_text) {
+      overviewItems.push('Severity: ' + primary.severity_text);
     }
     if (Array.isArray(primary.common_names) && primary.common_names.length > 0) {
-      overviewItems.push('Common names: ' + primary.common_names.join(', '));
+      overviewItems.push('Also known as: ' + primary.common_names.join(', '));
+    }
+    populateList(
+      diagnosisOverviewList,
+      overviewItems,
+      !primary.symptoms && !primary.spreading
+        ? 'Inspect upper and lower leaf surfaces for spots, discoloration, or pests.'
+        : ''
+    );
+
+    if (treatmentOrganicBox && treatmentOrganicText) {
+      if (primary.treatment_organic) {
+        treatmentOrganicText.textContent = primary.treatment_organic;
+        treatmentOrganicBox.hidden = false;
+      } else {
+        treatmentOrganicBox.hidden = true;
+      }
     }
 
+    if (treatmentChemicalBox && treatmentChemicalText) {
+      if (primary.treatment_chemical) {
+        treatmentChemicalText.textContent = primary.treatment_chemical;
+        treatmentChemicalBox.hidden = false;
+      } else {
+        treatmentChemicalBox.hidden = true;
+      }
+    }
+
+    const preventive = Array.isArray(primary.preventive_measures) ? primary.preventive_measures : [];
+    if (preventiveHeading) {
+      preventiveHeading.hidden = preventive.length === 0;
+    }
     populateList(
-      diagnosisCommonNamesList,
-      overviewItems,
-      'Inspect upper and lower leaf surfaces for spots, lesions, or pests.'
-    );
-    populateList(
-      diagnosisTreatmentList,
-      primary.treatments,
-      'Isolate affected foliage and avoid overhead watering while monitoring.'
+      diagnosisPreventionList,
+      preventive,
+      !primary.treatment_organic && !primary.treatment_chemical
+        ? 'Continue regular watering, airflow, and foliage monitoring.'
+        : ''
     );
 
-    const refImages = Array.isArray(primary.images) ? primary.images : [];
+    const refs = Array.isArray(primary.images) ? primary.images : [];
     if (referenceImagesSection && referenceImagesGrid) {
       referenceImagesGrid.innerHTML = '';
-      if (refImages.length === 0) {
+      if (refs.length === 0) {
         referenceImagesSection.hidden = true;
       } else {
         referenceImagesSection.hidden = false;
-        refImages.forEach(function (imgItem) {
-          referenceImagesGrid.appendChild(createReferenceCard(imgItem, primary.name || 'Disease'));
+        refs.forEach(function (imgItem) {
+          referenceImagesGrid.appendChild(createReferenceCard(imgItem, primary.common_name || 'Disease'));
         });
       }
     }
@@ -516,7 +605,7 @@
       clearBanner();
 
       if (detectBtnLabel) {
-        detectBtnLabel.textContent = 'Assessing plant health...';
+        detectBtnLabel.textContent = 'Analyzing plant...';
       }
       detectBtn.disabled = true;
 
@@ -547,10 +636,12 @@
         }
 
         if (!response.ok || data.error || !Array.isArray(data.results) || data.results.length === 0) {
-          throw new Error(data.error || 'Could not detect any plant disease. Please try a clearer leaf photo.');
+          throw new Error(
+            data.error || 'No plant disease matches found. Please try a clearer leaf photo.'
+          );
         }
 
-        showBanner('success', 'Plant health assessment completed.');
+        showBanner('success', 'Disease detection completed.');
         renderDiagnosis(data);
       } catch (err) {
         showBanner('error', (err && err.message) || 'Disease detection failed. Please try again.');

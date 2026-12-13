@@ -51,7 +51,7 @@
     <div class="page-header">
       <p class="page-header__eyebrow">FIELD TOOLS / 03</p>
       <h1 class="page-header__title">Plant Disease Detection</h1>
-      <p class="page-header__subtitle">Upload or capture a plant photo to assess health, detect diseases, and view treatment steps</p>
+      <p class="page-header__subtitle">Upload or capture a leaf photo to detect diseases, symptoms, and treatments</p>
     </div>
 
     <div class="identifier-grid">
@@ -77,7 +77,7 @@
           <img
             id="previewImage"
             src="assets/monstera-deliciosa.jpg"
-            alt="Plant leaf preview framed for disease detection"
+            alt="Plant preview framed for disease detection"
             class="preview-stage__media"
           />
           <canvas id="captureCanvas" style="display: none;"></canvas>
@@ -86,7 +86,7 @@
         </div>
 
         <div class="preview-card__footer">
-          <p class="preview-card__hint" id="previewHint">Center the affected leaf or stem in the frame.</p>
+          <p class="preview-card__hint" id="previewHint">Center the affected leaf or crop in sharp focus.</p>
           <button type="button" class="btn-outline" id="captureBtn">
             <span>Capture Photo</span>
             <svg
@@ -176,7 +176,7 @@
               </svg>
               <span>Use Camera</span>
             </h3>
-            <p class="method-card__desc">Take a live photo of the affected leaf with your device camera.</p>
+            <p class="method-card__desc">Capture a live photo directly from your device camera.</p>
             <button type="button" class="btn-outline" id="toggleCameraBtn">
               <span id="toggleCameraLabel">Start Camera</span>
               <svg
@@ -198,7 +198,7 @@
 
           <!-- Detect Disease Action Card -->
           <div class="identify-cta-card">
-            <p class="identify-cta-card__text">Analyze your plant photo with Plant.id Health Assessment to detect diseases and treatments.</p>
+            <p class="identify-cta-card__text">Analyze your plant photo using Kindwise Crop.health to detect diseases and treatments.</p>
             <button type="button" class="btn-primary-split" id="detectBtn">
               <span id="detectBtnLabel">Detect Disease</span>
               <span class="btn-arrow" aria-hidden="true">&#8594;</span>
@@ -234,7 +234,15 @@
         </button>
       </div>
 
-      <section class="surface-card top-match-card" aria-label="Primary diagnosis">
+      <div class="surface-card analysis-status-strip">
+        <div class="analysis-status-strip__group">
+          <span class="severity-pill severity-pill--unknown" id="cropHealthBadge">UNKNOWN</span>
+          <p class="analysis-crop-text" id="predictedCropsText">Detected crop: —</p>
+        </div>
+      </div>
+
+      <!-- Primary Diagnosis -->
+      <section class="surface-card top-match-card" id="primaryDiagnosisCard" aria-label="Primary diagnosis" hidden>
         <div class="top-match__media">
           <img
             id="diagnosisImage"
@@ -246,13 +254,14 @@
 
         <div class="top-match__body">
           <div class="diagnosis-results__badges">
-            <span class="severity-pill severity-pill--moderate" id="diagnosisSeverityBadge">MODERATE</span>
-            <span class="match-badge" id="diagnosisCategoryBadge">PLANT DISEASE</span>
+            <span class="severity-pill severity-pill--moderate" id="diagnosisRiskBadge">MODERATE</span>
+            <span class="match-badge" id="diagnosisPathogenBadge">PLANT HEALTH</span>
+            <span class="match-badge" id="diagnosisEppoBadge" hidden>EPPO: —</span>
           </div>
 
           <h3 class="top-match__name" id="diagnosisName">—</h3>
-          <p class="top-match__scientific" id="diagnosisCause">—</p>
-          <p class="diagnosis-summary" id="diagnosisDescription">—</p>
+          <p class="top-match__scientific" id="diagnosisScientific">—</p>
+          <p class="diagnosis-summary" id="diagnosisDescription"></p>
 
           <div class="confidence-block">
             <div class="confidence-block__row">
@@ -293,7 +302,7 @@
             </a>
 
             <a
-              id="diagnosisLearnMoreLink"
+              id="diagnosisWikiLink"
               href="#"
               target="_blank"
               rel="noopener noreferrer"
@@ -306,7 +315,8 @@
         </div>
       </section>
 
-      <div class="diagnosis-details-grid">
+      <!-- Symptoms & Treatments Breakdown -->
+      <div class="diagnosis-details-grid" id="diagnosisDetailsGrid" hidden>
         <article class="surface-card diagnosis-detail-card">
           <h3 class="diagnosis-detail-card__title">
             <svg
@@ -323,9 +333,11 @@
               <line x1="12" x2="12" y1="8" y2="12" />
               <line x1="12" x2="12.01" y1="16" y2="16" />
             </svg>
-            <span>Known Names &amp; Assessment</span>
+            <span>Symptoms &amp; Spread</span>
           </h3>
-          <ul class="diagnosis-list" id="diagnosisCommonNamesList"></ul>
+          <p class="diagnosis-summary" id="diagnosisSymptomsText"></p>
+          <p class="diagnosis-summary" id="diagnosisSpreadingText"></p>
+          <ul class="diagnosis-list" id="diagnosisOverviewList"></ul>
         </article>
 
         <article class="surface-card diagnosis-detail-card">
@@ -343,9 +355,21 @@
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
               <path d="m9 12 2 2 4-4" />
             </svg>
-            <span>Recommended Treatment</span>
+            <span>Treatments &amp; Prevention</span>
           </h3>
-          <ul class="diagnosis-list" id="diagnosisTreatmentList"></ul>
+
+          <div class="treatment-block" id="treatmentOrganicBox" hidden>
+            <span class="treatment-block__label">Biological / Organic Control</span>
+            <p class="treatment-block__text" id="treatmentOrganicText"></p>
+          </div>
+
+          <div class="treatment-block" id="treatmentChemicalBox" hidden>
+            <span class="treatment-block__label">Chemical Control</span>
+            <p class="treatment-block__text" id="treatmentChemicalText"></p>
+          </div>
+
+          <p class="treatment-subhead" id="preventiveHeading" hidden>Preventive Measures</p>
+          <ul class="diagnosis-list" id="diagnosisPreventionList"></ul>
         </article>
       </div>
 

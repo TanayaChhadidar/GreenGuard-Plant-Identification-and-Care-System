@@ -1,6 +1,6 @@
 /* ==========================================================================
    Plant World (GreenGuard) — Plant Disease Detection Screen Styles
-   Extends identifier.css and results.css for Plant.id v3 health assessment.
+   Extends identifier.css and results.css for Kindwise Crop.health diagnosis.
    ========================================================================== */
 
 .diagnosis-results {
@@ -14,7 +14,31 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
+  margin-bottom: 14px;
+}
+
+.analysis-status-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
   margin-bottom: 16px;
+}
+
+.analysis-status-strip__group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.analysis-crop-text {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--green-ink);
 }
 
 .diagnosis-results__badges {
@@ -51,9 +75,14 @@
   color: #9b1c1c;
 }
 
+.severity-pill--unknown {
+  background-color: #efeee7;
+  color: var(--text-secondary);
+}
+
 .diagnosis-summary {
   margin: 0 0 12px;
-  font-size: 0.875rem;
+  font-size: 0.86rem;
   line-height: 1.55;
   color: var(--text-secondary);
 }
@@ -103,13 +132,47 @@
   color: var(--green-deep);
 }
 
+.treatment-block {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background-color: #f7f6f1;
+  border: 1px solid var(--border-subtle);
+}
+
+.treatment-block__label {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--green-deep);
+}
+
+.treatment-block__text {
+  margin: 0;
+  font-size: 0.83rem;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.treatment-subhead {
+  margin: 10px 0 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
 .reference-images {
   margin-top: 20px;
 }
 
 .reference-images__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
   gap: 14px;
 }
 
