@@ -1,25 +1,7 @@
 /* ==========================================================================
    Plant World (GreenGuard) — Plant Disease Detection Screen Styles
-   Extends identifier.css and results.css for Pl@ntNet disease identification.
+   Extends identifier.css and results.css for Plant.id v3 health assessment.
    ========================================================================== */
-
-.organ-field {
-  margin-bottom: 12px;
-}
-
-.organ-field__label {
-  display: block;
-  margin-bottom: 5px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--green-ink);
-}
-
-.organ-field .form-control {
-  height: 38px;
-  font-size: 0.84rem;
-  background-color: var(--bg-surface);
-}
 
 .diagnosis-results {
   margin-top: 28px;
@@ -69,24 +51,58 @@
   color: #9b1c1c;
 }
 
-.eppo-meta {
-  margin: 0 0 14px;
-  font-size: 0.84rem;
+.diagnosis-summary {
+  margin: 0 0 12px;
+  font-size: 0.875rem;
+  line-height: 1.55;
   color: var(--text-secondary);
 }
 
-.eppo-meta__link {
+.diagnosis-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.diagnosis-detail-card {
+  padding: 18px 20px;
+  border-radius: 14px;
+}
+
+.diagnosis-detail-card__title {
+  margin: 0 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--green-ink);
+}
+
+.diagnosis-detail-card__icon {
+  width: 17px;
+  height: 17px;
   color: var(--green-deep);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  flex-shrink: 0;
 }
 
-.eppo-meta__link:hover {
-  color: var(--green-deep-hover);
+.diagnosis-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--text-primary);
 }
 
-/* Pl@ntNet Reference Disease Images */
+.diagnosis-list li::marker {
+  color: var(--green-deep);
+}
+
 .reference-images {
   margin-top: 20px;
 }
@@ -120,17 +136,6 @@
 
 .reference-card__caption {
   padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.reference-card__organ {
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--green-deep);
 }
 
 .reference-card__credit {
@@ -140,15 +145,14 @@
   color: var(--text-secondary);
 }
 
-.diagnosis-quota-note {
-  margin: 14px 0 0;
-  font-size: 0.78rem;
-  color: var(--text-muted);
-}
-
 @media (max-width: 780px) {
   .diagnosis-results__header {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .diagnosis-details-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
   }
 }

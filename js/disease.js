@@ -1,8 +1,8 @@
 /**
  * Plant World (GreenGuard) — Plant Disease Detection Logic
  * Handles image upload (file picker & drag-and-drop), live WebRTC camera preview,
- * photo capture onto canvas, JPEG/PNG normalization for Pl@ntNet /v2/diseases/identify,
- * and rendering EPPO disease results & Pl@ntNet reference images.
+ * photo capture onto canvas, POST /detect_disease (Plant.id v3 Health Assessment),
+ * and rendering diagnosis, treatment steps, and similar images.
  */
 
 (function () {
@@ -28,7 +28,6 @@
   const uploadDropCard = document.getElementById('uploadDropCard');
   const toggleCameraBtn = document.getElementById('toggleCameraBtn');
   const toggleCameraLabel = document.getElementById('toggleCameraLabel');
-  const organSelect = document.getElementById('organSelect');
   const detectBtn = document.getElementById('detectBtn');
   const detectBtnLabel = document.getElementById('detectBtnLabel');
   const diseaseBanner = document.getElementById('diseaseBanner');
@@ -36,18 +35,20 @@
   const diagnosisResultSection = document.getElementById('diagnosisResultSection');
   const diagnosisImage = document.getElementById('diagnosisImage');
   const diagnosisSeverityBadge = document.getElementById('diagnosisSeverityBadge');
-  const diagnosisEppoBadge = document.getElementById('diagnosisEppoBadge');
+  const diagnosisCategoryBadge = document.getElementById('diagnosisCategoryBadge');
   const diagnosisName = document.getElementById('diagnosisName');
-  const diagnosisEppoCode = document.getElementById('diagnosisEppoCode');
-  const diagnosisEppoLink = document.getElementById('diagnosisEppoLink');
+  const diagnosisCause = document.getElementById('diagnosisCause');
+  const diagnosisDescription = document.getElementById('diagnosisDescription');
   const diagnosisConfidence = document.getElementById('diagnosisConfidence');
   const diagnosisConfidenceTrack = document.getElementById('diagnosisConfidenceTrack');
   const diagnosisConfidenceBar = document.getElementById('diagnosisConfidenceBar');
+  const diagnosisLearnMoreLink = document.getElementById('diagnosisLearnMoreLink');
+  const diagnosisCommonNamesList = document.getElementById('diagnosisCommonNamesList');
+  const diagnosisTreatmentList = document.getElementById('diagnosisTreatmentList');
   const referenceImagesSection = document.getElementById('referenceImagesSection');
   const referenceImagesGrid = document.getElementById('referenceImagesGrid');
   const otherDiseasesSection = document.getElementById('otherDiseasesSection');
   const otherDiseasesGrid = document.getElementById('otherDiseasesGrid');
-  const diagnosisQuotaNote = document.getElementById('diagnosisQuotaNote');
   const scanAnotherBtn = document.getElementById('scanAnotherBtn');
 
   let activeStream = null;
@@ -105,7 +106,7 @@
   async function startCameraStream() {
     clearBanner();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      showBanner('error', 'Live camera access is unavailable in this browser. You can upload a photo instead.');
+      showBanner('error', 'Live camera access is unavailable in this browser. You can upload a leaf photo instead.');
       return;
     }
 
@@ -120,7 +121,7 @@
       previewImage.style.display = 'none';
 
       if (previewTitle) previewTitle.textContent = 'Camera preview';
-      if (previewHint) previewHint.textContent = 'Center the affected leaf, flower, fruit, or bark in the frame.';
+      if (previewHint) previewHint.textContent = 'Center the affected leaf or stem in the frame.';
       if (toggleCameraLabel) toggleCameraLabel.textContent = 'Stop Camera';
       setStatusChip('CAMERA ON', false);
     } catch (err) {
@@ -134,7 +135,7 @@
 
   function loadImageFile(file) {
     if (!file || !file.type.startsWith('image/')) {
-      showBanner('error', 'Please select a valid image file (JPG or PNG).');
+      showBanner('error', 'Please select a valid image file (JPG, PNG, or WebP).');
       return;
     }
 
@@ -148,7 +149,7 @@
       previewImage.style.display = 'block';
       currentFileName = file.name;
 
-      if (previewTitle) previewTitle.textContent = 'Uploaded preview';
+      if (previewTitle) previewTitle.textContent = 'Uploaded leaf preview';
       if (previewHint) previewHint.textContent = 'Loaded: ' + file.name;
       setStatusChip('IMAGE READY', false);
     };
@@ -166,7 +167,7 @@
 
       const dataUrl = captureCanvas.toDataURL('image/jpeg', 0.92);
       previewImage.src = dataUrl;
-      currentFileName = 'captured-plant.jpg';
+      currentFileName = 'captured-leaf.jpg';
 
       captureCanvas.toBlob(
         function (blob) {
@@ -183,69 +184,40 @@
     });
   }
 
-  // Pl@ntNet Diseases API only accepts image/jpeg or image/png
-  function convertBlobToJpeg(blob) {
-    return new Promise(function (resolve, reject) {
-      const objectUrl = URL.createObjectURL(blob);
-      const img = new Image();
-      img.onload = function () {
-        URL.revokeObjectURL(objectUrl);
-        const canvas = document.createElement('canvas');
-        canvas.width = img.naturalWidth || 960;
-        canvas.height = img.naturalHeight || 640;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0);
-        canvas.toBlob(
-          function (jpegBlob) {
-            if (jpegBlob) {
-              resolve(jpegBlob);
-            } else {
-              reject(new Error('Could not convert image to JPEG format.'));
-            }
-          },
-          'image/jpeg',
-          0.92
-        );
-      };
-      img.onerror = function () {
-        URL.revokeObjectURL(objectUrl);
-        reject(new Error('Could not decode the selected image.'));
-      };
-      img.src = objectUrl;
-    });
-  }
-
   async function getImageBlobForUpload() {
-    let blob;
     if (activeStream && cameraVideo && cameraVideo.readyState >= 2) {
-      blob = await captureFrameToBlob();
+      const blob = await captureFrameToBlob();
       stopCameraStream();
       return blob;
     }
 
     if (currentImageBlob instanceof Blob) {
-      blob = currentImageBlob;
-    } else {
-      const imageSrc = previewImage ? previewImage.getAttribute('src') : 'assets/monstera-deliciosa.jpg';
-      try {
-        const res = await fetch(imageSrc);
-        if (!res.ok) {
-          throw new Error('Could not load the preview image.');
-        }
-        blob = await res.blob();
-      } catch (_) {
-        throw new Error(
-          'Could not read the preview image. Please upload a JPG/PNG photo or open the app via http://127.0.0.1:5000/disease.html.'
-        );
+      return currentImageBlob;
+    }
+
+    const imageSrc = previewImage ? previewImage.getAttribute('src') : 'assets/monstera-deliciosa.jpg';
+    try {
+      const res = await fetch(imageSrc);
+      if (!res.ok) {
+        throw new Error('Could not load the preview image.');
       }
+      return await res.blob();
+    } catch (_) {
+      throw new Error(
+        'Could not read the preview image. Please upload a photo or open the app via http://127.0.0.1:5000/disease.html.'
+      );
     }
+  }
 
-    if (blob.type !== 'image/jpeg' && blob.type !== 'image/png') {
-      blob = await convertBlobToJpeg(blob);
-      currentFileName = (currentFileName || 'plant').replace(/\.[^.]+$/, '') + '.jpg';
-    }
-
-    return blob;
+  function populateList(listEl, items, fallbackText) {
+    if (!listEl) return;
+    listEl.innerHTML = '';
+    const list = Array.isArray(items) && items.length > 0 ? items : [fallbackText];
+    list.forEach(function (entry) {
+      const li = document.createElement('li');
+      li.textContent = entry;
+      listEl.appendChild(li);
+    });
   }
 
   function createReferenceCard(imgData, diseaseName) {
@@ -258,29 +230,21 @@
     const img = document.createElement('img');
     img.className = 'reference-card__img';
     img.src = imgData.url;
-    img.alt = diseaseName + (imgData.organ ? ' (' + imgData.organ + ')' : '');
+    img.alt = diseaseName + ' reference image';
     img.loading = 'lazy';
     media.appendChild(img);
-
-    const caption = document.createElement('div');
-    caption.className = 'reference-card__caption';
-
-    if (imgData.organ) {
-      const organEl = document.createElement('span');
-      organEl.className = 'reference-card__organ';
-      organEl.textContent = imgData.organ;
-      caption.appendChild(organEl);
-    }
+    card.appendChild(media);
 
     if (imgData.citation) {
+      const caption = document.createElement('div');
+      caption.className = 'reference-card__caption';
       const creditEl = document.createElement('p');
       creditEl.className = 'reference-card__credit';
       creditEl.textContent = imgData.citation;
       caption.appendChild(creditEl);
+      card.appendChild(caption);
     }
 
-    card.appendChild(media);
-    card.appendChild(caption);
     return card;
   }
 
@@ -294,7 +258,7 @@
 
     const nameEl = document.createElement('h4');
     nameEl.className = 'alt-match__name';
-    nameEl.textContent = disease.name || disease.eppo_code || 'Unknown Disease';
+    nameEl.textContent = disease.name || 'Secondary Condition';
 
     const confNum = Math.round((Number(disease.confidence) || 0) * 100) / 100;
     const pillEl = document.createElement('span');
@@ -304,22 +268,27 @@
     topRow.appendChild(nameEl);
     topRow.appendChild(pillEl);
 
-    const eppoEl = document.createElement('p');
-    eppoEl.className = 'alt-match__taxonomy';
-    eppoEl.style.marginBottom = '8px';
-    eppoEl.textContent = 'EPPO Code: ' + (disease.eppo_code || 'N/A');
+    const causeEl = document.createElement('p');
+    causeEl.className = 'alt-match__scientific';
+    causeEl.textContent = disease.cause || 'Pathogenic or environmental stress';
+
+    const catEl = document.createElement('p');
+    catEl.className = 'alt-match__taxonomy';
+    catEl.style.marginBottom = disease.url ? '12px' : '0';
+    catEl.textContent = 'Category: ' + (disease.category || 'Plant Disease');
 
     wrapper.appendChild(topRow);
-    wrapper.appendChild(eppoEl);
+    wrapper.appendChild(causeEl);
+    wrapper.appendChild(catEl);
     article.appendChild(wrapper);
 
-    if (disease.eppo_code && disease.eppo_code !== 'N/A') {
+    if (disease.url) {
       const link = document.createElement('a');
-      link.href = 'https://gd.eppo.int/taxon/' + encodeURIComponent(disease.eppo_code);
+      link.href = disease.url;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.className = 'btn-outline alt-match__btn';
-      link.textContent = 'View EPPO Info';
+      link.textContent = 'Learn More';
       article.appendChild(link);
     }
 
@@ -334,7 +303,6 @@
     const previewSrc = previewImage ? previewImage.getAttribute('src') : 'assets/monstera-deliciosa.jpg';
     const confidence = Math.min(100, Math.max(0, Math.round((Number(primary.confidence) || 0) * 100) / 100));
     const severity = (primary.severity || 'moderate').toLowerCase();
-    const eppoCode = primary.eppo_code || 'N/A';
 
     if (diagnosisImage && previewSrc) {
       diagnosisImage.src = previewSrc;
@@ -343,32 +311,33 @@
 
     if (diagnosisSeverityBadge) {
       diagnosisSeverityBadge.className = 'severity-pill';
-      if (severity === 'high') {
+      if (severity === 'healthy') {
+        diagnosisSeverityBadge.classList.add('severity-pill--healthy');
+        diagnosisSeverityBadge.textContent = 'HEALTHY';
+      } else if (severity === 'high') {
         diagnosisSeverityBadge.classList.add('severity-pill--high');
         diagnosisSeverityBadge.textContent = 'HIGH CONFIDENCE';
       } else if (severity === 'low') {
         diagnosisSeverityBadge.classList.add('severity-pill--healthy');
-        diagnosisSeverityBadge.textContent = 'LOW PROBABILITY';
+        diagnosisSeverityBadge.textContent = 'LOW RISK';
       } else {
         diagnosisSeverityBadge.classList.add('severity-pill--moderate');
-        diagnosisSeverityBadge.textContent = 'MODERATE MATCH';
+        diagnosisSeverityBadge.textContent = 'MODERATE RISK';
       }
     }
 
-    if (diagnosisEppoBadge) {
-      diagnosisEppoBadge.textContent = 'EPPO: ' + eppoCode;
+    if (diagnosisCategoryBadge) {
+      diagnosisCategoryBadge.textContent = (primary.category || 'Plant Disease').toUpperCase();
     }
     if (diagnosisName) {
-      diagnosisName.textContent = primary.name || eppoCode;
+      diagnosisName.textContent = primary.name || 'Unknown Condition';
     }
-    if (diagnosisEppoCode) {
-      diagnosisEppoCode.textContent = eppoCode;
+    if (diagnosisCause) {
+      diagnosisCause.textContent = primary.cause || 'Environmental or pathogenic stress';
     }
-    if (diagnosisEppoLink) {
-      diagnosisEppoLink.href =
-        eppoCode !== 'N/A'
-          ? 'https://gd.eppo.int/taxon/' + encodeURIComponent(eppoCode)
-          : 'https://gd.eppo.int/';
+    if (diagnosisDescription) {
+      diagnosisDescription.textContent =
+        primary.description || 'Review the treatment guidance and monitor foliage closely.';
     }
     if (diagnosisConfidence) {
       diagnosisConfidence.textContent = confidence + '%';
@@ -381,6 +350,43 @@
       diagnosisConfidenceBar.setAttribute('data-target-width', String(confidence));
     }
 
+    if (diagnosisLearnMoreLink) {
+      if (primary.url) {
+        diagnosisLearnMoreLink.href = primary.url;
+        diagnosisLearnMoreLink.hidden = false;
+      } else {
+        diagnosisLearnMoreLink.hidden = true;
+      }
+    }
+
+    const overviewItems = [];
+    if (typeof data.is_healthy === 'boolean') {
+      overviewItems.push(
+        'Overall plant health check: ' +
+          (data.is_healthy ? 'Healthy' : 'Issue detected') +
+          (typeof data.is_healthy_probability === 'number'
+            ? ' (' + data.is_healthy_probability + '% healthy score)'
+            : '')
+      );
+    }
+    if (primary.scientific_name && primary.scientific_name !== primary.name) {
+      overviewItems.push('Pathogen / Class name: ' + primary.scientific_name);
+    }
+    if (Array.isArray(primary.common_names) && primary.common_names.length > 0) {
+      overviewItems.push('Common names: ' + primary.common_names.join(', '));
+    }
+
+    populateList(
+      diagnosisCommonNamesList,
+      overviewItems,
+      'Inspect upper and lower leaf surfaces for spots, lesions, or pests.'
+    );
+    populateList(
+      diagnosisTreatmentList,
+      primary.treatments,
+      'Isolate affected foliage and avoid overhead watering while monitoring.'
+    );
+
     const refImages = Array.isArray(primary.images) ? primary.images : [];
     if (referenceImagesSection && referenceImagesGrid) {
       referenceImagesGrid.innerHTML = '';
@@ -389,7 +395,7 @@
       } else {
         referenceImagesSection.hidden = false;
         refImages.forEach(function (imgItem) {
-          referenceImagesGrid.appendChild(createReferenceCard(imgItem, primary.name || eppoCode));
+          referenceImagesGrid.appendChild(createReferenceCard(imgItem, primary.name || 'Disease'));
         });
       }
     }
@@ -405,13 +411,6 @@
           otherDiseasesGrid.appendChild(createAltDiseaseCard(alt));
         });
       }
-    }
-
-    if (diagnosisQuotaNote) {
-      diagnosisQuotaNote.textContent =
-        typeof data.remaining_requests === 'number'
-          ? 'Daily quota remaining: ' + data.remaining_requests + ' requests'
-          : '';
     }
 
     diagnosisResultSection.hidden = false;
@@ -502,11 +501,11 @@
           0.92
         );
         stopCameraStream();
-        currentFileName = 'captured-plant.jpg';
+        currentFileName = 'captured-leaf.jpg';
       }
 
-      if (previewTitle) previewTitle.textContent = 'Captured photo';
-      if (previewHint) previewHint.textContent = 'Photo captured and ready for disease detection.';
+      if (previewTitle) previewTitle.textContent = 'Captured leaf photo';
+      if (previewHint) previewHint.textContent = 'Leaf photo captured and ready for disease detection.';
       setStatusChip('PHOTO CAPTURED', false);
     });
   }
@@ -517,17 +516,14 @@
       clearBanner();
 
       if (detectBtnLabel) {
-        detectBtnLabel.textContent = 'Analyzing disease...';
+        detectBtnLabel.textContent = 'Assessing plant health...';
       }
       detectBtn.disabled = true;
 
       try {
         const imageBlob = await getImageBlobForUpload();
         const formData = new FormData();
-        formData.append('plant_image', imageBlob, currentFileName || 'plant.jpg');
-        if (organSelect && organSelect.value) {
-          formData.append('organ', organSelect.value);
-        }
+        formData.append('plant_image', imageBlob, currentFileName || 'leaf.jpg');
 
         let response;
         try {
@@ -551,12 +547,10 @@
         }
 
         if (!response.ok || data.error || !Array.isArray(data.results) || data.results.length === 0) {
-          throw new Error(
-            data.error || 'No plant disease matches found. Try a closer JPG or PNG photo of the affected area.'
-          );
+          throw new Error(data.error || 'Could not detect any plant disease. Please try a clearer leaf photo.');
         }
 
-        showBanner('success', 'Disease identification completed.');
+        showBanner('success', 'Plant health assessment completed.');
         renderDiagnosis(data);
       } catch (err) {
         showBanner('error', (err && err.message) || 'Disease detection failed. Please try again.');
