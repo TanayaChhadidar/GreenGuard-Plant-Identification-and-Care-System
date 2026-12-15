@@ -107,16 +107,18 @@
     formBanner.style.marginBottom = '0';
   }
 
-  function initPasswordToggle(passwordInput) {
-    const toggleBtn = document.getElementById('togglePasswordBtn');
-    const eyeOpenIcon = document.getElementById('eyeOpenIcon');
-    const eyeClosedIcon = document.getElementById('eyeClosedIcon');
-    if (!toggleBtn || !passwordInput) return;
+  function initPasswordToggle(passwordInput, toggleBtnId, labelSuffix) {
+    const toggleBtn = document.getElementById(toggleBtnId || 'togglePasswordBtn');
+    if (!toggleBtn || !passwordInput) return null;
+
+    const eyeOpenIcon = toggleBtn.querySelector('.eye-open-icon');
+    const eyeClosedIcon = toggleBtn.querySelector('.eye-closed-icon');
+    const suffix = labelSuffix || 'password';
 
     function resetVisibility() {
       passwordInput.type = 'password';
       toggleBtn.setAttribute('aria-pressed', 'false');
-      toggleBtn.setAttribute('aria-label', 'Show password');
+      toggleBtn.setAttribute('aria-label', 'Show ' + suffix);
       if (eyeOpenIcon && eyeClosedIcon) {
         eyeOpenIcon.style.display = 'block';
         eyeClosedIcon.style.display = 'none';
@@ -127,7 +129,7 @@
       const isHidden = passwordInput.type === 'password';
       passwordInput.type = isHidden ? 'text' : 'password';
       toggleBtn.setAttribute('aria-pressed', String(isHidden));
-      toggleBtn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+      toggleBtn.setAttribute('aria-label', (isHidden ? 'Hide ' : 'Show ') + suffix);
       if (eyeOpenIcon && eyeClosedIcon) {
         eyeOpenIcon.style.display = isHidden ? 'none' : 'block';
         eyeClosedIcon.style.display = isHidden ? 'block' : 'none';
@@ -135,6 +137,21 @@
     });
 
     return resetVisibility;
+  }
+
+  function validateConfirmPasswordField(passwordInput, confirmInput, confirmError) {
+    if (!confirmInput) return true;
+    const value = confirmInput.value;
+    if (!value) {
+      setFieldError(confirmInput, confirmError, 'Please confirm your password.');
+      return false;
+    }
+    if (value !== passwordInput.value) {
+      setFieldError(confirmInput, confirmError, 'Passwords do not match.');
+      return false;
+    }
+    setFieldError(confirmInput, confirmError, '');
+    return true;
   }
 
   function validateEmailField(emailInput, emailError) {
@@ -208,14 +225,21 @@
     const fullNameInput = document.getElementById('fullName');
     const emailInput = document.getElementById('email');
     const passwordInput = document.getElementById('password');
+    const confirmPasswordInput = document.getElementById('confirmPassword');
     const roleSelect = document.getElementById('role');
 
     const fullNameError = document.getElementById('fullNameError');
     const emailError = document.getElementById('emailError');
     const passwordError = document.getElementById('passwordError');
+    const confirmPasswordError = document.getElementById('confirmPasswordError');
     const roleError = document.getElementById('roleError');
 
-    const resetPasswordToggle = initPasswordToggle(passwordInput);
+    const resetPasswordToggle = initPasswordToggle(passwordInput, 'togglePasswordBtn', 'password');
+    const resetConfirmToggle = initPasswordToggle(
+      confirmPasswordInput,
+      'toggleConfirmPasswordBtn',
+      'confirm password'
+    );
 
     function validateName() {
       const value = fullNameInput.value.trim();
@@ -253,7 +277,17 @@
     });
     passwordInput.addEventListener('input', function () {
       if (passwordInput.classList.contains('is-invalid')) validatePassword();
+      if (confirmPasswordInput && confirmPasswordInput.classList.contains('is-invalid')) {
+        validateConfirmPasswordField(passwordInput, confirmPasswordInput, confirmPasswordError);
+      }
     });
+    if (confirmPasswordInput) {
+      confirmPasswordInput.addEventListener('input', function () {
+        if (confirmPasswordInput.classList.contains('is-invalid')) {
+          validateConfirmPasswordField(passwordInput, confirmPasswordInput, confirmPasswordError);
+        }
+      });
+    }
     roleSelect.addEventListener('change', function () {
       syncSelectState(roleSelect);
       validateRoleField(roleSelect, roleError);
@@ -269,6 +303,7 @@
         validateName() &
         validateEmailField(emailInput, emailError) &
         validatePassword() &
+        validateConfirmPasswordField(passwordInput, confirmPasswordInput, confirmPasswordError) &
         validateRoleField(roleSelect, roleError);
 
       if (!valid) return;
@@ -300,6 +335,7 @@
       registerForm.reset();
       syncSelectState(roleSelect);
       if (resetPasswordToggle) resetPasswordToggle();
+      if (resetConfirmToggle) resetConfirmToggle();
 
       completeAuthSession(
         newUser.name,
@@ -320,13 +356,20 @@
 
     const emailInput = document.getElementById('email');
     const passwordInput = document.getElementById('password');
+    const confirmPasswordInput = document.getElementById('confirmPassword');
     const roleSelect = document.getElementById('role');
 
     const emailError = document.getElementById('emailError');
     const passwordError = document.getElementById('passwordError');
+    const confirmPasswordError = document.getElementById('confirmPasswordError');
     const roleError = document.getElementById('roleError');
 
-    const resetPasswordToggle = initPasswordToggle(passwordInput);
+    const resetPasswordToggle = initPasswordToggle(passwordInput, 'togglePasswordBtn', 'password');
+    const resetConfirmToggle = initPasswordToggle(
+      confirmPasswordInput,
+      'toggleConfirmPasswordBtn',
+      'confirm password'
+    );
 
     function validatePassword() {
       if (!passwordInput.value) {
@@ -342,7 +385,17 @@
     });
     passwordInput.addEventListener('input', function () {
       if (passwordInput.classList.contains('is-invalid')) validatePassword();
+      if (confirmPasswordInput && confirmPasswordInput.classList.contains('is-invalid')) {
+        validateConfirmPasswordField(passwordInput, confirmPasswordInput, confirmPasswordError);
+      }
     });
+    if (confirmPasswordInput) {
+      confirmPasswordInput.addEventListener('input', function () {
+        if (confirmPasswordInput.classList.contains('is-invalid')) {
+          validateConfirmPasswordField(passwordInput, confirmPasswordInput, confirmPasswordError);
+        }
+      });
+    }
     roleSelect.addEventListener('change', function () {
       syncSelectState(roleSelect);
       validateRoleField(roleSelect, roleError);
@@ -357,6 +410,7 @@
       const valid =
         validateEmailField(emailInput, emailError) &
         validatePassword() &
+        validateConfirmPasswordField(passwordInput, confirmPasswordInput, confirmPasswordError) &
         validateRoleField(roleSelect, roleError);
 
       if (!valid) return;
@@ -387,6 +441,7 @@
       const displayName = matchedUser ? matchedUser.name : email.split('@')[0];
 
       if (resetPasswordToggle) resetPasswordToggle();
+      if (resetConfirmToggle) resetConfirmToggle();
 
       completeAuthSession(
         displayName,
