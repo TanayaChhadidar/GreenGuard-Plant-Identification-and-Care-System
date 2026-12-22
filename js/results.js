@@ -12,9 +12,10 @@
   const IDENTIFIED_SAMPLE_KEY = 'plantWorld_identifiedSample';
   const IDENTIFIED_RESULTS_KEY = 'plantWorld_identifiedResults';
   const CURRENT_USER_KEY = 'plantWorld_currentUser';
-  const API_BASE_URL =
-    window.PLANT_WORLD_API_BASE ||
-    (window.location.port === '5000' ? '' : 'http://127.0.0.1:5000');
+  const apiConfig = window.PLANT_WORLD_API;
+  const API_BASE_URL = apiConfig
+    ? apiConfig.getBaseUrl()
+    : (window.location.port === '5000' ? '' : 'http://127.0.0.1:5000');
 
   const topMatchImage = document.getElementById('topMatchImage');
   const topMatchName = document.getElementById('topMatchName');
@@ -230,6 +231,7 @@
   }
 
   async function savePlantToBackend(plantData) {
+    if (apiConfig && apiConfig.isHostedWithoutBackend()) return false;
     const imageSrc = topMatchImage ? topMatchImage.getAttribute('src') : '';
     if (!imageSrc) return false;
 

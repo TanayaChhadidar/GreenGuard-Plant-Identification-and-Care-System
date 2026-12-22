@@ -8,9 +8,10 @@
 (function () {
   'use strict';
 
-  const API_BASE_URL =
-    window.PLANT_WORLD_API_BASE ||
-    (window.location.port === '5000' ? '' : 'http://127.0.0.1:5000');
+  const apiConfig = window.PLANT_WORLD_API;
+  const API_BASE_URL = apiConfig
+    ? apiConfig.getBaseUrl()
+    : (window.location.port === '5000' ? '' : 'http://127.0.0.1:5000');
 
   const previewTitle = document.getElementById('previewTitle');
   const cameraStatusChip = document.getElementById('cameraStatusChip');
@@ -603,6 +604,14 @@
   if (detectBtn) {
     detectBtn.addEventListener('click', async function () {
       clearBanner();
+
+      if (apiConfig && apiConfig.isHostedWithoutBackend()) {
+        showBanner(
+          'error',
+          'GitHub Pages hosts the static UI only. Connect a deployed Flask backend via ?api=https://your-backend-url or run python backend/app.py locally.'
+        );
+        return;
+      }
 
       if (detectBtnLabel) {
         detectBtnLabel.textContent = 'Analyzing plant...';
