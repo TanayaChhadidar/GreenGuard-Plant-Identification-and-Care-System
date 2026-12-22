@@ -19,7 +19,7 @@ GreenGuard (Plant World) is a web-based plant identification, disease detection,
 ## 📁 Project Structure
 
 ```text
-├── .github/workflows/       # Continuous Integration (linting & automated tests)
+├── .github/workflows/       # CI checks & GitHub Pages deployment workflows
 ├── backend/                 # Flask API server & SQLAlchemy models
 │   ├── app.py               # Flask routes (/identify, /detect_disease, /save_plant, /plants)
 │   └── modules.py           # SQLAlchemy models (User, ScannedPlant, Reminder)
@@ -32,6 +32,7 @@ GreenGuard (Plant World) is a web-based plant identification, disease detection,
 ├── .env.example             # Sample environment variables
 ├── .eslintrc.json           # JavaScript linting rules
 ├── .gitignore               # Ignored local, env, cache, and upload files
+├── .nojekyll                # Disables Jekyll processing on GitHub Pages
 ├── .prettierrc              # Code formatting configuration
 ├── CONTRIBUTING.md          # Branching, PR, and code style guidelines
 ├── LICENSE                  # MIT License
@@ -79,6 +80,19 @@ GreenGuard (Plant World) is a web-based plant identification, disease detection,
    ```
 
 5. Open `http://127.0.0.1:5000/identifier.html` or `http://127.0.0.1:5000/disease.html` in your browser.
+
+---
+
+## 🌐 Hosting on GitHub Pages
+
+The static frontend is configured to deploy automatically via [pages.yml](.github/workflows/pages.yml) on every push to `main`:
+
+1. In your GitHub repository, open **Settings → Pages**.
+2. Under **Build and deployment → Source**, choose **GitHub Actions**.
+3. Push to `main` (or run the **Deploy to GitHub Pages** workflow manually from the **Actions** tab).
+4. Your site will be live at `https://sonalfulkar05.github.io/GreenGuard-Plant-Identification-and-Care-System/`.
+
+> **Connecting a live Flask backend:** GitHub Pages serves static HTML/CSS/JS only. If you deploy `backend/app.py` (for example on Render or Railway), open the Pages site once with `?api=https://your-backend-url` to save that backend URL in the browser.
 
 ---
 
