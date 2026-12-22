@@ -92,7 +92,29 @@ The static frontend is configured to deploy automatically via [pages.yml](.githu
 3. Push to `main` (or run the **Deploy to GitHub Pages** workflow manually from the **Actions** tab).
 4. Your site will be live at `https://sonalfulkar05.github.io/GreenGuard-Plant-Identification-and-Care-System/`.
 
-> **Connecting a live Flask backend:** GitHub Pages serves static HTML/CSS/JS only. If you deploy `backend/app.py` (for example on Render or Railway), open the Pages site once with `?api=https://your-backend-url` to save that backend URL in the browser.
+> **Connecting a live Flask backend:** GitHub Pages serves static HTML/CSS/JS only. After deploying the backend below, open your Pages site once with `?api=https://your-backend-url` (for example `https://sonalfulkar05.github.io/GreenGuard-Plant-Identification-and-Care-System/identifier.html?api=https://greenguard-backend.onrender.com`) to save the backend URL in the browser.
+
+---
+
+## ☁️ Deploying the Flask Backend
+
+The repository includes deployment configs for **Render** (`render.yaml`), **Railway / Heroku** (`Procfile`), and **Docker** (`Dockerfile`):
+
+### Option A: Render (Free Tier via Blueprint)
+1. Sign in to [Render](https://render.com) and click **New + → Blueprint**.
+2. Connect `sonalfulkar05/GreenGuard-Plant-Identification-and-Care-System` (Render reads [render.yaml](render.yaml) automatically).
+3. Enter your `PLANTNET_API_KEY` environment variable when prompted (leave `CROP_HEALTH_API_KEY` blank to use the Kindwise keyless trial endpoint).
+4. Once live (for example `https://greenguard-backend.onrender.com`), verify `https://<your-service>.onrender.com/health` returns `{"status": "ok"}`.
+
+### Option B: Railway / Procfile Host
+1. Create a new project from the GitHub repository—Railway detects [Procfile](Procfile) (`gunicorn backend.app:app --bind 0.0.0.0:$PORT`).
+2. Set `PLANTNET_API_KEY` and `FLASK_SECRET_KEY` in the service variables.
+
+### Option C: Docker
+```bash
+docker build -t greenguard .
+docker run -p 5000:5000 --env-file .env greenguard
+```
 
 ---
 
