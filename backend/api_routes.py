@@ -1,4 +1,4 @@
-﻿"""Modular API routes for Auth, My Garden, Scans, Diagnoses, Reminders, Contact, and Admin."""
+"""Modular API routes for Auth, My Garden, Scans, Diagnoses, Reminders, Contact, and Admin."""
 
 from datetime import date, datetime
 import json
@@ -595,3 +595,411 @@ def upsert_care_guideline(plant_id):
     return jsonify({"message": "Care guidelines saved.", "plant_id": plant_id}), 200
 
 
+# -----------------------------
+# DISEASE DIAGNOSIS HISTORY
+# -----------------------------
+
+
+@api_bp.route("/diagnoses", methods=["GET"])
+@auth_required
+def get_user_diagnoses():
+    records = (
+        DiseaseDiagnosis.query.filter_by(user_id=g.current_user.id)
+        .order_by(DiseaseDiagnosis.diagnosed_at.desc())
+        .limit(50)
+        .all()
+    )
+    return jsonify({"diagnoses": [_serialize_disease(rec) for rec in records]}), 200
+
+
+@api_bp.route("/diseases/saved", methods=["GET"])
+@auth_required
+def list_saved_diseases():
+    records = (
+        DiseaseDiagnosis.query.filter_by(user_id=g.current_user.id, is_saved=True)
+        .order_by(DiseaseDiagnosis.saved_at.desc(), DiseaseDiagnosis.diagnosed_at.desc())
+        .all()
+    )
+    return jsonify({"diseases": [_serialize_disease(rec) for rec in records]}), 200
+
+
+@api_bp.route("/diseases/saved", methods=["POST"])
+@auth_required
+def save_disease_record():
+    if request.is_json:
+        data = request.get_json(silent=True) or {}
+        image_file = None
+    else:
+        data = request.form
+        image_file = request.files.get("plant_image") or request.files.get("image")
+
+    raw_diag_id = data.get("diagnosis_id")
+    if raw_diag_id not in (None, "", "null", "undefined"):
+        try:
+            existing = db.session.get(DiseaseDiagnosis, int(raw_diag_id))
+            if existing and existing.user_id == g.current_user.id:
+                if existing.is_saved:
+                    return jsonify({
+                        "message": "Disease diagnosis is already saved.",
+                        "disease": _serialize_disease(existing),
+                    }), 200
+                existing.is_saved = True
+                existing.saved_at = utcnow()
+                db.session.commit()
+                return jsonify({
+                    "message": "Disease diagnosis saved.",
+                    "disease": _serialize_disease(existing),
+                }), 201
+        except (TypeError, ValueError):
+            pass
+
+    disease_name = str(data.get("disease_name") or "").strip()
+    if not disease_name:
+        return jsonify({"error": "disease_name is required."}), 400
+
+    image_path = str(data.get("image_path") or "").strip() or None
+    if image_file:
+        try:
+            image_path = upload_image(
+                BUCKET_DIAGNOSES,
+                image_file.read(),
+                image_file.mimetype,
+                owner_id=g.current_user.id,
+                local_root=current_app.static_folder,
+            )
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        except Exception as exc:
+            return jsonify({"error": f"Image upload failed: {exc}"}), 502
+
+    raw_conf = data.get("confidence")
+    try:
+        confidence = float(raw_conf) if raw_conf not in (None, "", "null", "undefined") else None
+    except (TypeError, ValueError):
+        confidence = None
+
+    preventive = data.get("preventive_measures")
+    if isinstance(preventive, list):
+        preventive_json = json.dumps(preventive)
+    elif isinstance(preventive, str) and preventive.strip():
+        preventive_json = preventive.strip()
+    else:
+        preventive_json = json.dumps([])
+
+    record = DiseaseDiagnosis(
+        user_id=g.current_user.id,
+        crop_name=str(data.get("crop_name") or "").strip() or None,
+        crop_health=str(data.get("crop_health") or "unknown").strip() or "unknown",
+        disease_name=disease_name[:255],
+        scientific_name=str(data.get("scientific_name") or "").strip() or None,
+        pathogen_type=str(data.get("pathogen_type") or "").strip() or None,
+        confidence=confidence,
+        risk_level=str(data.get("risk_level") or "").strip() or None,
+        symptoms=str(data.get("symptoms") or "").strip() or None,
+        causes=str(data.get("causes") or "").strip() or None,
+        treatment_organic=str(data.get("treatment_organic") or "").strip() or None,
+        treatment_chemical=str(data.get("treatment_chemical") or "").strip() or None,
+        preventive_measures=preventive_json,
+        image_path=image_path,
+        is_saved=True,
+        saved_at=utcnow(),
+    )
+    db.session.add(record)
+    db.session.commit()
+
+    return jsonify({
+        "message": "Disease diagnosis saved.",
+        "disease": _serialize_disease(record),
+    }), 201
+
+
+@api_bp.route("/diseases/saved/<int:diag_id>", methods=["GET"])
+@auth_required
+def get_saved_disease_detail(diag_id):
+    record = db.session.get(DiseaseDiagnosis, diag_id)
+    if record is None or record.user_id != g.current_user.id or not record.is_saved:
+        return jsonify({"error": "Saved disease record not found."}), 404
+    return jsonify({"disease": _serialize_disease(record)}), 200
+
+
+@api_bp.route("/diseases/saved/<int:diag_id>", methods=["DELETE"])
+@auth_required
+def delete_saved_disease(diag_id):
+    record = db.session.get(DiseaseDiagnosis, diag_id)
+    if record is None or record.user_id != g.current_user.id or not record.is_saved:
+        return jsonify({"error": "Saved disease record not found."}), 404
+
+    record.is_saved = False
+    record.saved_at = None
+    db.session.commit()
+    return jsonify({"message": "Saved disease removed."}), 200
+
+
+# -----------------------------
+# REMINDERS CRUD
+# -----------------------------
+
+
+@api_bp.route("/reminders", methods=["GET"])
+@auth_required
+def list_reminders():
+    today = date.today()
+    status_filter = request.args.get("status")
+    query = Reminder.query.filter_by(user_id=g.current_user.id)
+    if status_filter in {"Pending", "Completed"}:
+        query = query.filter_by(status=status_filter)
+
+    reminders = query.order_by(Reminder.due_date.asc(), Reminder.id.asc()).all()
+    serialized = [_serialize_reminder(rem, today=today) for rem in reminders]
+
+    summary = {"overdue": 0, "today": 0, "upcoming": 0, "completed": 0}
+    for item in serialized:
+        summary[item["bucket"]] = summary.get(item["bucket"], 0) + 1
+
+    return jsonify({"reminders": serialized, "summary": summary}), 200
+
+
+@api_bp.route("/reminders", methods=["POST"])
+@auth_required
+def create_reminder():
+    payload = request.get_json(silent=True) or {}
+    reminder_type = str(payload.get("reminder_type") or "").strip()
+    raw_due_date = str(payload.get("due_date") or "").strip()
+    saved_plant_id = payload.get("saved_plant_id")
+
+    if saved_plant_id in (None, "", "null", "undefined"):
+        return jsonify({"error": "Please select a plant saved in My Garden."}), 400
+    try:
+        saved_entry = db.session.get(SavedPlant, int(saved_plant_id))
+    except (TypeError, ValueError):
+        saved_entry = None
+
+    if saved_entry is None or saved_entry.user_id != g.current_user.id:
+        return jsonify({"error": "Selected plant was not found in your garden."}), 404
+
+    if not reminder_type:
+        return jsonify({"error": "Care task / reminder type is required."}), 400
+
+    try:
+        parsed_due_date = datetime.strptime(raw_due_date, "%Y-%m-%d").date()
+    except ValueError:
+        return jsonify({"error": "Due date must be in YYYY-MM-DD format."}), 400
+
+    plant_obj = saved_entry.plant
+    derived_name = (
+        saved_entry.nickname
+        or (plant_obj.common_name if plant_obj else None)
+        or (plant_obj.scientific_name if plant_obj else None)
+        or "Saved Plant"
+    )
+
+    reminder = Reminder(
+        user_id=g.current_user.id,
+        saved_plant_id=saved_entry.id,
+        plant_name=derived_name[:100],
+        reminder_type=reminder_type[:50],
+        due_date=parsed_due_date,
+        status="Pending",
+    )
+    db.session.add(reminder)
+    db.session.commit()
+
+    return jsonify({"reminder": _serialize_reminder(reminder)}), 201
+
+
+@api_bp.route("/reminders/<int:reminder_id>", methods=["PATCH"])
+@auth_required
+def update_reminder(reminder_id):
+    reminder = db.session.get(Reminder, reminder_id)
+    if reminder is None or reminder.user_id != g.current_user.id:
+        return jsonify({"error": "Reminder not found."}), 404
+
+    payload = request.get_json(silent=True) or {}
+    if "saved_plant_id" in payload and payload.get("saved_plant_id") not in (None, "", "null"):
+        try:
+            saved_entry = db.session.get(SavedPlant, int(payload.get("saved_plant_id")))
+        except (TypeError, ValueError):
+            saved_entry = None
+        if saved_entry is None or saved_entry.user_id != g.current_user.id:
+            return jsonify({"error": "Selected plant was not found in your garden."}), 404
+        plant_obj = saved_entry.plant
+        reminder.saved_plant_id = saved_entry.id
+        reminder.plant_name = (
+            saved_entry.nickname
+            or (plant_obj.common_name if plant_obj else None)
+            or (plant_obj.scientific_name if plant_obj else None)
+            or reminder.plant_name
+        )[:100]
+    if "reminder_type" in payload:
+        type_val = str(payload.get("reminder_type") or "").strip()
+        if not type_val:
+            return jsonify({"error": "Reminder type cannot be empty."}), 400
+        reminder.reminder_type = type_val[:50]
+    if "due_date" in payload:
+        try:
+            reminder.due_date = datetime.strptime(
+                str(payload.get("due_date") or "").strip(), "%Y-%m-%d"
+            ).date()
+        except ValueError:
+            return jsonify({"error": "Due date must be in YYYY-MM-DD format."}), 400
+    if "status" in payload:
+        new_status = str(payload.get("status") or "").strip()
+        if new_status not in {"Pending", "Completed"}:
+            return jsonify({"error": "Status must be 'Pending' or 'Completed'."}), 400
+        reminder.status = new_status
+        reminder.completed_at = utcnow() if new_status == "Completed" else None
+
+    db.session.commit()
+    return jsonify({"reminder": _serialize_reminder(reminder)}), 200
+
+
+@api_bp.route("/reminders/<int:reminder_id>", methods=["DELETE"])
+@auth_required
+def delete_reminder(reminder_id):
+    reminder = db.session.get(Reminder, reminder_id)
+    if reminder is None or reminder.user_id != g.current_user.id:
+        return jsonify({"error": "Reminder not found."}), 404
+
+    db.session.delete(reminder)
+    db.session.commit()
+    return jsonify({"message": "Reminder deleted."}), 200
+
+
+# -----------------------------
+# CONTACT MESSAGES
+# -----------------------------
+
+
+@api_bp.route("/contact", methods=["POST"])
+def submit_contact_message():
+    payload = request.get_json(silent=True) or {}
+    name = str(payload.get("name") or "").strip()
+    email = str(payload.get("email") or "").strip().lower()
+    topic = str(payload.get("topic") or "General").strip()
+    message = str(payload.get("message") or "").strip()
+
+    if not name:
+        return jsonify({"error": "Please enter your name."}), 400
+    if not email or not EMAIL_RE.match(email):
+        return jsonify({"error": "Please enter a valid email address."}), 400
+    if len(message) < 5:
+        return jsonify({"error": "Please write a message of at least 5 characters."}), 400
+
+    current = get_authenticated_user()
+    record = ContactMessage(
+        user_id=current.id if current else None,
+        name=name[:100],
+        email=email[:120],
+        topic=topic[:80],
+        message=message,
+    )
+    db.session.add(record)
+    db.session.commit()
+
+    return jsonify({"message": "Inquiry received.", "id": record.id}), 201
+
+
+# -----------------------------
+# ADMIN DASHBOARD ROUTES
+# -----------------------------
+
+
+@api_bp.route("/admin/overview", methods=["GET"])
+@admin_required
+def admin_overview():
+    users = User.query.order_by(User.created_at.desc()).limit(50).all()
+    scans = ScannedPlant.query.order_by(ScannedPlant.identified_at.desc()).limit(30).all()
+    reminders = Reminder.query.order_by(Reminder.created_at.desc()).limit(30).all()
+    diagnoses = DiseaseDiagnosis.query.order_by(DiseaseDiagnosis.diagnosed_at.desc()).limit(30).all()
+    messages = ContactMessage.query.order_by(ContactMessage.created_at.desc()).limit(30).all()
+
+    return jsonify({
+        "counts": {
+            "users": User.query.count(),
+            "admin_users": User.query.filter_by(role="admin").count(),
+            "scanned_plants": ScannedPlant.query.count(),
+            "saved_plants": SavedPlant.query.count(),
+            "reminders": Reminder.query.count(),
+            "diagnoses": DiseaseDiagnosis.query.count(),
+            "contact_messages": ContactMessage.query.count(),
+        },
+        "users": [serialize_user(u) for u in users],
+        "scanned_plants": [
+            {
+                "id": s.id,
+                "user_id": s.user_id,
+                "common_name": s.common_name,
+                "scientific_name": s.scientific_name,
+                "confidence": s.confidence,
+                "image_url": resolve_image_url(s.image_path),
+                "identified_at": s.identified_at.isoformat() if s.identified_at else None,
+            }
+            for s in scans
+        ],
+        "reminders": [
+            {
+                "id": r.id,
+                "user_id": r.user_id,
+                "plant_name": r.plant_name,
+                "reminder_type": r.reminder_type,
+                "due_date": r.due_date.isoformat(),
+                "status": r.status,
+            }
+            for r in reminders
+        ],
+        "diagnoses": [
+            {
+                "id": d.id,
+                "user_id": d.user_id,
+                "crop_name": d.crop_name,
+                "crop_health": d.crop_health,
+                "disease_name": d.disease_name,
+                "confidence": d.confidence,
+                "image_url": resolve_image_url(d.image_path),
+                "diagnosed_at": d.diagnosed_at.isoformat() if d.diagnosed_at else None,
+            }
+            for d in diagnoses
+        ],
+        "contact_messages": [
+            {
+                "id": m.id,
+                "name": m.name,
+                "email": m.email,
+                "topic": m.topic,
+                "message": m.message,
+                "status": m.status,
+                "created_at": m.created_at.isoformat() if m.created_at else None,
+            }
+            for m in messages
+        ],
+    }), 200
+
+
+@api_bp.route("/admin/records/<string:record_type>/<int:record_id>", methods=["DELETE"])
+@admin_required
+def admin_delete_record(record_type, record_id):
+    model_map = {
+        "user": User,
+        "scanned_plant": ScannedPlant,
+        "saved_plant": SavedPlant,
+        "reminder": Reminder,
+        "diagnosis": DiseaseDiagnosis,
+        "contact_message": ContactMessage,
+    }
+    model = model_map.get(record_type)
+    if model is None:
+        return jsonify({"error": "Invalid record type."}), 400
+
+    if record_type == "user" and record_id == g.current_user.id:
+        return jsonify({"error": "You cannot delete your own active admin account."}), 400
+
+    record = db.session.get(model, record_id)
+    if record is None:
+        return jsonify({"error": "Record not found."}), 404
+
+    if hasattr(record, "image_path") and record.image_path:
+        delete_image(record.image_path, local_root=current_app.static_folder)
+
+    db.session.delete(record)
+    db.session.commit()
+    return jsonify({"message": f"Deleted {record_type} #{record_id}."}), 200
