@@ -1,13 +1,15 @@
 /**
- * Plant World (GreenGuard) — Shared Backend API URL Resolver
- * Supports same-origin Flask (:5000), local static servers (127.0.0.1:5000),
- * and GitHub Pages / remote static hosting with an optional ?api=<backend-url> override.
+ * Plant World (GreenGuard) — Shared Backend API & Auth Helper
+ * Resolves the Flask API base URL across local Flask, Live Server, Render, and GitHub Pages,
+ * and manages signed auth tokens + authenticated fetch requests.
  */
 
 (function () {
   'use strict';
 
   const API_BASE_STORAGE_KEY = 'plantWorld_apiBase';
+  const CURRENT_USER_KEY = 'plantWorld_currentUser';
+  const AUTH_TOKEN_KEY = 'plantWorld_authToken';
   const DEFAULT_CLOUD_API_BASE = 'https://greenguard-backend-pdi3.onrender.com';
 
   function resolveApiBaseUrl() {
@@ -51,12 +53,72 @@
     return window.location.hostname.endsWith('.github.io') ? DEFAULT_CLOUD_API_BASE : '';
   }
 
+  function getToken() {
+    try {
+      return localStorage.getItem(AUTH_TOKEN_KEY) || '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function getCurrentUser() {
+    try {
+      const raw = localStorage.getItem(CURRENT_USER_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function setSession(user, token) {
+    try {
+      if (user) {
+        localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
+      }
+      if (token) {
+        localStorage.setItem(AUTH_TOKEN_KEY, token);
+      }
+    } catch (_) {
+      // Ignore storage errors
+    }
+  }
+
+  function clearSession() {
+    try {
+      localStorage.removeItem(CURRENT_USER_KEY);
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+    } catch (_) {
+      // Ignore storage errors
+    }
+  }
+
+  function authFetch(path, options) {
+    const opts = Object.assign({}, options || {});
+    const headers = new Headers(opts.headers || {});
+    const token = getToken();
+    if (token && !headers.has('Authorization')) {
+      headers.set('Authorization', 'Bearer ' + token);
+    }
+    opts.headers = headers;
+    if (!opts.credentials) {
+      opts.credentials = 'include';
+    }
+    const base = resolveApiBaseUrl();
+    const url = path.startsWith('http') ? path : base + path;
+    return fetch(url, opts);
+  }
+
   function isHostedWithoutBackend() {
     return false;
   }
 
   window.PLANT_WORLD_API = {
     getBaseUrl: resolveApiBaseUrl,
-    isHostedWithoutBackend: isHostedWithoutBackend
+    isHostedWithoutBackend: isHostedWithoutBackend,
+    getToken: getToken,
+    getCurrentUser: getCurrentUser,
+    setSession: setSession,
+    clearSession: clearSession,
+    authFetch: authFetch
   };
 })();
