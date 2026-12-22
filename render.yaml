@@ -1,9 +1,3 @@
-databases:
-  - name: greenguard-db
-    plan: free
-    databaseName: plant_system
-    user: greenguard
-
 services:
   - type: web
     name: greenguard-backend
@@ -15,13 +9,17 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.11
-      - key: FLASK_SECRET_KEY
+      - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL
-        fromDatabase:
-          name: greenguard-db
-          property: connectionString
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
       - key: PLANTNET_API_KEY
         sync: false
       - key: CROP_HEALTH_API_KEY
         sync: false
+      - key: FRONTEND_ORIGINS
+        value: https://sonalfulkar05.github.io,https://greenguard-backend-pdi3.onrender.com

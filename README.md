@@ -2,135 +2,95 @@
 
 **Identify. Diagnose. Nurture.**
 
-GreenGuard (Plant World) is a web-based plant identification, disease detection, and garden care management application. It combines a responsive botanical UI with a Python Flask backend for AI species matching, plant health diagnosis, personal collection management, and care reminders.
+GreenGuard (Plant World) is a full-stack plant identification, crop disease detection, and garden care management web application backed by **Flask**, **Supabase PostgreSQL**, and **Supabase Storage**.
 
 ---
 
 ## ✨ Features
 
-- **AI Plant Identification** ([identifier.html](identifier.html) → [results.html](results.html)): Upload, drag-and-drop, or capture a plant photo via WebRTC camera to identify species using the Pl@ntNet API (`POST /identify`).
-- **Plant Disease Detection** ([disease.html](disease.html)): Scan affected leaves or crops to diagnose diseases, view symptoms, biological/chemical treatments, and preventive care via Kindwise Crop.health (`POST /detect_disease`).
-- **My Garden Collection** ([garden.html](garden.html)): Save identified plants and track plant care statuses.
-- **Care Reminders** ([reminders.html](reminders.html)): Schedule watering, fertilization, rotation, and pest-control reminders, with email reminder support (`GET /send_reminders`).
-- **Auth & Admin Views** ([signin.html](signin.html), [register.html](register.html), [admin.html](admin.html)): User registration/login flows and administrative dashboard views.
+- **User Authentication & RBAC** ([register.html](register.html), [signin.html](signin.html)): Secure Werkzeug password hashing, Flask-Login sessions, signed Bearer tokens, and `user` / `botanist` / `admin` roles.
+- **AI Plant Identification** ([identifier.html](identifier.html) → [results.html](results.html)): Upload or capture a plant photo via WebRTC camera to identify species via Pl@ntNet (`POST /identify`), automatically logging scan history and storing images in Supabase Storage.
+- **My Garden Collection** ([garden.html](garden.html)): Save identified plants, update care status (`Healthy` / `Water due today`), view species care guidelines, and remove entries (`/api/garden`).
+- **Plant Disease Detection** ([disease.html](disease.html)): Scan affected leaves or crops via Kindwise Crop.health (`POST /detect_disease`), storing diagnosis history and treatment guidance in Supabase.
+- **Care Reminders** ([reminders.html](reminders.html)): Full CRUD reminders categorized by Overdue, Today, and Upcoming (`/api/reminders`), plus scheduled reminder processing (`GET /send_reminders`).
+- **Admin Dashboard** ([admin.html](admin.html)): Admin-only overview of live PostgreSQL users, scans, reminders, diagnoses, and contact messages (`/api/admin/overview`).
 
 ---
 
 ## 📁 Project Structure
 
 ```text
-├── .github/workflows/       # CI checks & GitHub Pages deployment workflows
-├── backend/                 # Flask API server & SQLAlchemy models
-│   ├── app.py               # Flask routes (/identify, /detect_disease, /save_plant, /plants)
-│   └── modules.py           # SQLAlchemy models (User, ScannedPlant, Reminder)
+├── .github/workflows/       # CI checks (Ruff + pytest) & GitHub Pages deployment
+├── backend/                 # Flask API server, DB helpers, auth, storage, models
+│   ├── api_routes.py        # Blueprint routes (/api/auth, /api/garden, /api/reminders, /api/admin)
+│   ├── app.py               # Flask app entry, CORS, /identify, /detect_disease, /health
+│   ├── auth.py              # Password hashing, signed tokens, @auth_required, @admin_required
+│   ├── database.py          # Supabase PostgreSQL Session Pooler URI, SSL, error handlers
+│   ├── modules.py           # 8 normalized SQLAlchemy models (3NF)
+│   └── storage.py           # Supabase Storage private bucket uploads & signed URLs
+├── migrations/              # Flask-Migrate / Alembic database migrations
 ├── assets/                  # Plant preview and sample imagery
 ├── css/                     # Botanical design system & page stylesheets
-├── docs/                    # Architecture and API reference docs
-├── js/                      # Client-side logic for identifier, results, disease, garden, etc.
-├── tests/                   # Automated pytest suite for backend endpoints
-├── *.html                   # Frontend pages (index, identifier, results, disease, garden, etc.)
-├── .env.example             # Sample environment variables
-├── .eslintrc.json           # JavaScript linting rules
-├── .gitignore               # Ignored local, env, cache, and upload files
-├── .nojekyll                # Disables Jekyll processing on GitHub Pages
-├── .prettierrc              # Code formatting configuration
-├── CONTRIBUTING.md          # Branching, PR, and code style guidelines
-├── LICENSE                  # MIT License
-├── pyproject.toml           # Python linter/formatter & pytest configuration
-└── requirements.txt         # Pinned Python dependencies
+├── docs/                    # Architecture, API reference, and supabase_schema.sql
+├── js/                      # Frontend modules connected to Flask + Supabase APIs
+├── tests/                   # Automated pytest suite
+├── .env.example             # Environment variable template
+├── render.yaml              # Render Blueprint (Flask + Gunicorn + Supabase env vars)
+├── requirements.txt         # Pinned Python dependencies
+└── SETUP.md                 # Step-by-step Supabase setup & full codebase walkthrough
 ```
 
 ---
 
-## 🚀 Getting Started
+## 🗄️ Database Schema (Supabase PostgreSQL, 3NF)
 
-### Prerequisites
+1. `users` — user accounts, hashed passwords, roles, profile image path, login timestamps.
+2. `plants` — unique botanical species catalog (`scientific_name`, `common_name`, `family`, `genus`).
+3. `care_guidelines` — species maintenance instructions (`1:1` with `plants`, `ON DELETE CASCADE`).
+4. `scanned_plants` — plant identification history linked to `users` and `plants`.
+5. `saved_plants` — personal My Garden collection (`UNIQUE(user_id, plant_id)`).
+6. `disease_diagnosis` — crop/leaf disease detection history and treatment recommendations.
+7. `reminders` — plant care tasks with `due_date`, `status`, and completion tracking.
+8. `contact_messages` — inquiries and feedback submitted from Contact Us.
 
-- Python 3.10+
-- Optional: MySQL (defaults to local SQLite `plant_system.db` if `pymysql` / `DATABASE_URL` is not configured)
+Full SQL DDL and private Storage bucket policies are provided in [docs/supabase_schema.sql](docs/supabase_schema.sql).
 
-### Installation
+---
 
-1. Clone the repository and create a virtual environment:
+## 🚀 Quick Start (Local & Cloud)
 
+1. **Install dependencies:**
    ```bash
    python -m venv .venv
-   # Windows PowerShell:
-   .venv\Scripts\Activate.ps1
-   # macOS / Linux:
-   source .venv/bin/activate
-   ```
-
-2. Install dependencies:
-
-   ```bash
+   # Windows PowerShell: .venv\Scripts\Activate.ps1
    pip install -r requirements.txt
    ```
-
-3. Create a `.env` file from `.env.example` and add your own API keys:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-4. Start the Flask server:
-
+2. **Configure `.env`** from [`.env.example`](.env.example) using your **Supabase Session Pooler** `DATABASE_URL` (port `5432`, `sslmode=require`), `SECRET_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `PLANTNET_API_KEY`.
+3. **Initialize Supabase tables & buckets:**
+   - Run [docs/supabase_schema.sql](docs/supabase_schema.sql) in the Supabase SQL Editor, **or** run `flask --app backend.app db upgrade` for tables + the bucket SQL snippet.
+4. **Run locally:**
    ```bash
    python backend/app.py
    ```
+   Check `http://127.0.0.1:5000/health/db` to confirm PostgreSQL connectivity.
 
-5. Open `http://127.0.0.1:5000/identifier.html` or `http://127.0.0.1:5000/disease.html` in your browser.
-
----
-
-## 🌐 Hosting on GitHub Pages
-
-The static frontend is configured to deploy automatically via [pages.yml](.github/workflows/pages.yml) on every push to `main`:
-
-1. In your GitHub repository, open **Settings → Pages**.
-2. Under **Build and deployment → Source**, choose **GitHub Actions**.
-3. Push to `main` (or run the **Deploy to GitHub Pages** workflow manually from the **Actions** tab).
-4. Your site will be live at `https://sonalfulkar05.github.io/GreenGuard-Plant-Identification-and-Care-System/`.
-
-> **Connected Live Backend:** GitHub Pages automatically connects to `https://greenguard-backend-pdi3.onrender.com` via [js/api-config.js](js/api-config.js) (you can still override it anytime with `?api=https://your-backend-url` or reset with `?api=reset`).
-
----
-
-## ☁️ Full Cloud Deployment (Frontend + Backend + Database)
-
-[render.yaml](render.yaml) provisions **everything in the cloud** in one step on Render (free tier):
-- **Web Service (`greenguard-backend`)**: serves the HTML/CSS/JS frontend and Flask API endpoints together over HTTPS (`https://greenguard-backend.onrender.com`).
-- **Managed PostgreSQL (`greenguard-db`)**: automatically wired to `DATABASE_URL` for persistent saved plants and reminders.
-
-### Option A: Render Blueprint (Recommended — Everything on Cloud)
-1. Sign in to [Render](https://render.com) and click **New + → Blueprint**.
-2. Connect `sonalfulkar05/GreenGuard-Plant-Identification-and-Care-System` (Render reads [render.yaml](render.yaml) automatically).
-3. Enter your `PLANTNET_API_KEY` environment variable when prompted (leave `CROP_HEALTH_API_KEY` blank to use the Kindwise keyless trial endpoint).
-4. Once live, open `https://<your-service>.onrender.com/` directly to use the entire app (or check `/health` for `{"status": "ok"}`).
-
-### Option B: Railway / Procfile Host
-1. Create a new project from the GitHub repository—Railway detects [Procfile](Procfile) (`gunicorn backend.app:app --bind 0.0.0.0:$PORT`).
-2. Set `PLANTNET_API_KEY` and `FLASK_SECRET_KEY` in the service variables.
-
-### Option C: Docker
-```bash
-docker build -t greenguard .
-docker run -p 5000:5000 --env-file .env greenguard
-```
+For detailed setup, Render deployment, and troubleshooting instructions, see **[SETUP.md](SETUP.md)**.
 
 ---
 
 ## 🧪 Running Tests & Linters
 
 ```bash
-pytest
 ruff check backend tests
+pytest -v
 ```
 
 ---
 
 ## 📚 Additional Documentation
 
+- [Complete Setup & Code Walkthrough](SETUP.md)
+- [Supabase SQL Schema & Bucket Policies](docs/supabase_schema.sql)
 - [System Architecture](docs/architecture.md)
 - [Backend API Reference](docs/api.md)
 - [Contributing Guide](CONTRIBUTING.md)

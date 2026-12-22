@@ -1,23 +1,25 @@
 # System Architecture
 
-GreenGuard (Plant World) uses a static frontend paired with a Python Flask API backend.
+GreenGuard (Plant World) runs with a static frontend deployed on **GitHub Pages**, a **Flask** REST API deployed on **Render**, and **Supabase** providing **PostgreSQL** persistence and **Private Storage** buckets.
 
-## Frontend Layer
+## Architecture Overview
 
-- **HTML Pages** (at repository root):
-  - `index.html`, `signin.html`, `register.html`: Landing and authentication views.
-  - `identifier.html` & `results.html`: Camera/file plant upload and species identification results.
-  - `disease.html`: Camera/file upload and plant disease diagnosis results.
-  - `garden.html`: Personal saved plant collection.
-  - `reminders.html`: Plant care task scheduling.
-  - `admin.html`, `about.html`, `contact.html`: Admin dashboard and informational pages.
-- **Styles (`css/`)**: Shared botanical design tokens in `design-system.css` and `app.css`, plus page-specific stylesheets.
-- **Scripts (`js/`)**: Vanilla browser ES modules/IIFEs communicating with the Flask backend via `fetch` and persisting lightweight UI state in `localStorage`.
+```text
+Browser (GitHub Pages: sonalfulkar05.github.io)
+   │  HTTPS + Bearer Token / Session Cookie
+   ▼
+Flask + Gunicorn Backend (Render: greenguard-backend-pdi3.onrender.com)
+   ├──▶ Pl@ntNet v2 API (Species Identification)
+   ├──▶ Kindwise Crop.health API (Disease Diagnosis)
+   ├──▶ Supabase PostgreSQL (Session Pooler + SSL via SQLAlchemy)
+   └──▶ Supabase Storage (Private Buckets + Signed URLs)
+```
 
-## Backend Layer (`backend/`)
+## Backend Modules (`backend/`)
 
-- `backend/app.py`: Flask application serving the static frontend and REST API endpoints (`/identify`, `/detect_disease`, `/save_plant`, `/plants`, `/send_reminders`).
-- `backend/modules.py`: SQLAlchemy ORM models (`User`, `ScannedPlant`, `Reminder`).
-- **External AI Integrations**:
-  - Species identification: Pl@ntNet Identify API (`/v2/identify/all`).
-  - Disease diagnosis: Kindwise Crop.health (`agents.kindwise.com/crop_health/identification` trial endpoint or `crop.kindwise.com/api/v1/identification` when `CROP_HEALTH_API_KEY` is configured).
+- `backend/app.py`: Application entry point, CORS configuration, `/identify`, `/detect_disease`, `/health`, `/health/db`, legacy `/save_plant` & `/plants`, and blueprint registration.
+- `backend/database.py`: Builds Supabase PostgreSQL URIs (`sslmode=require`), configures connection pooling (`pool_pre_ping=True`, `pool_recycle=300`), and registers SQLAlchemy error handlers.
+- `backend/modules.py`: 8 normalized (3NF) SQLAlchemy models (`User`, `Plant`, `CareGuideline`, `ScannedPlant`, `SavedPlant`, `DiseaseDiagnosis`, `Reminder`, `ContactMessage`).
+- `backend/auth.py`: Werkzeug password hashing, `itsdangerous` signed Bearer tokens, Flask-Login session integration, `@auth_required`, and `@admin_required`.
+- `backend/storage.py`: Validates uploaded image types/sizes, uploads to Supabase private buckets (`plant-identifications`, `disease-diagnoses`, `user-profiles`) using the backend-only `service_role` key, and generates signed read URLs.
+- `backend/api_routes.py`: Modular `/api/*` Blueprint routes for Auth, My Garden, Scans, Diagnoses, Care Guidelines, Reminders, Contact, and Admin.
