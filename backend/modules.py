@@ -135,7 +135,7 @@ class SavedPlant(db.Model):
 
     __tablename__ = "saved_plants"
     __table_args__ = (
-        db.UniqueConstraint("user_id", "plant_id", name="uq_saved_plants_user_plant"),
+        db.UniqueConstraint("user_id", "scanned_plant_id", name="uq_saved_plants_user_scan"),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -145,8 +145,16 @@ class SavedPlant(db.Model):
     plant_id = db.Column(
         db.Integer, db.ForeignKey("plants.id", ondelete="RESTRICT"), nullable=False, index=True
     )
+    scanned_plant_id = db.Column(
+        db.Integer,
+        db.ForeignKey("scanned_plants.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     nickname = db.Column(db.String(120))
     care_status = db.Column(db.String(50), nullable=False, default="Healthy")
+    confidence = db.Column(db.Float)
+    identification_details = db.Column(db.Text)
     notes = db.Column(db.Text)
     image_path = db.Column(db.Text)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
@@ -156,6 +164,7 @@ class SavedPlant(db.Model):
 
     user = db.relationship("User", back_populates="saved_plants")
     plant = db.relationship("Plant", back_populates="saved_entries")
+    scanned_plant = db.relationship("ScannedPlant")
     reminders = db.relationship("Reminder", back_populates="saved_plant", passive_deletes=True)
     diagnoses = db.relationship(
         "DiseaseDiagnosis", back_populates="saved_plant", passive_deletes=True
@@ -163,7 +172,7 @@ class SavedPlant(db.Model):
 
 
 class DiseaseDiagnosis(db.Model):
-    """Plant disease detection history and treatment recommendations."""
+    """Plant disease detection history and explicitly saved diagnoses."""
 
     __tablename__ = "disease_diagnosis"
 
@@ -185,10 +194,13 @@ class DiseaseDiagnosis(db.Model):
     confidence = db.Column(db.Float)
     risk_level = db.Column(db.String(30))
     symptoms = db.Column(db.Text)
+    causes = db.Column(db.Text)
     treatment_organic = db.Column(db.Text)
     treatment_chemical = db.Column(db.Text)
     preventive_measures = db.Column(db.Text)
     image_path = db.Column(db.Text)
+    is_saved = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    saved_at = db.Column(db.DateTime(timezone=True))
     diagnosed_at = db.Column(
         db.DateTime(timezone=True), nullable=False, default=utcnow, index=True
     )
