@@ -27,6 +27,9 @@ static/uploads/
 node_modules/
 npm-debug.log*
 
+# Build / GitHub Pages staging
+_site/
+
 # Editors & OS
 .vscode/
 .idea/

@@ -75,17 +75,37 @@ CORS(app)
 # -----------------------------
 
 DEFAULT_MYSQL_URI = "mysql+pymysql://root:@localhost:3306/plant_system"
-try:
-    import pymysql  # noqa: F401
+_raw_db_url = os.environ.get("DATABASE_URL", "").strip()
+if _raw_db_url.startswith("postgres://"):
+    _raw_db_url = _raw_db_url.replace("postgres://", "postgresql://", 1)
 
-    app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL", DEFAULT_MYSQL_URI)
-except ImportError:
-    app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
-        "DATABASE_URL", f"sqlite:///{os.path.join(ROOT_DIR, 'plant_system.db')}"
-    )
+if _raw_db_url:
+    app.config["SQLALCHEMY_DATABASE_URI"] = _raw_db_url
+else:
+    try:
+        import pymysql  # noqa: F401
+
+        app.config["SQLALCHEMY_DATABASE_URI"] = DEFAULT_MYSQL_URI
+    except ImportError:
+        app.config["SQLALCHEMY_DATABASE_URI"] = (
+            f"sqlite:///{os.path.join(ROOT_DIR, 'plant_system.db')}"
+        )
 
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 db.init_app(app)
+
+
+def _init_database_tables():
+    """Create database tables if missing when running under WSGI/Gunicorn."""
+    with app.app_context():
+        try:
+            db.create_all()
+        except Exception as exc:
+            print(f"Warning: could not initialize database tables: {exc}")
+
+
+if not os.environ.get("PYTEST_CURRENT_TEST"):
+    _init_database_tables()
 
 # -----------------------------
 # MAIL / REMINDERS CONFIGURATION
@@ -151,6 +171,12 @@ def load_user(user_id):
 def home():
     """Serve the AI Plant Identifier as the default entry route."""
     return send_from_directory(ROOT_DIR, "identifier.html")
+
+
+@app.route("/health")
+def health_check():
+    """Lightweight health check endpoint for cloud deployment platforms."""
+    return jsonify({"status": "ok"}), 200
 
 
 # -----------------------------
@@ -496,9 +522,8 @@ def get_plants():
 # -----------------------------
 
 if __name__ == "__main__":
-    with app.app_context():
-        try:
-            db.create_all()
-        except Exception as exc:
-            print(f"Warning: could not initialize database tables: {exc}")
-    app.run(debug=os.environ.get("FLASK_DEBUG", "false").lower() == "true")
+    app.run(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 5000)),
+        debug=os.environ.get("FLASK_DEBUG", "false").lower() == "true",
+    )
