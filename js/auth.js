@@ -7,9 +7,9 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'plantWorld_users';
   const CURRENT_USER_KEY = 'plantWorld_currentUser';
-  const LOGIN_RECORDS_KEY = 'plantWorld_loginRecords';
+  const apiHelper = window.PLANT_WORLD_API;
+  const API_BASE_URL = apiHelper ? apiHelper.getBaseUrl() : 'http://127.0.0.1:5000';
 
   /* --------------------------------------------------------------------------
      1. Rotating Botanical Showcase Carousel
@@ -183,35 +183,17 @@
     roleSelect.setAttribute('data-empty', roleSelect.value === '' ? 'true' : 'false');
   }
 
-  function readJsonStorage(key, fallback) {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch (_) {
-      return fallback;
+  function completeAuthSession(user, token, bannerMessage) {
+    if (apiHelper) {
+      apiHelper.setSession(user, token);
+    } else {
+      localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
     }
-  }
-
-  function completeAuthSession(name, email, role, roleLabel, bannerMessage) {
-    localStorage.setItem(CURRENT_USER_KEY, JSON.stringify({
-      name: name,
-      email: email,
-      role: role
-    }));
-
-    const records = readJsonStorage(LOGIN_RECORDS_KEY, []);
-    records.unshift({
-      name: name,
-      email: email,
-      role: roleLabel,
-      loginTime: new Date().toISOString()
-    });
-    localStorage.setItem(LOGIN_RECORDS_KEY, JSON.stringify(records.slice(0, 25)));
 
     showBanner('success', bannerMessage);
 
     window.setTimeout(function () {
-      window.location.href = role === 'admin' ? 'admin.html' : 'garden.html';
+      window.location.href = user.role === 'admin' ? 'admin.html' : 'garden.html';
     }, 650);
   }
 
@@ -295,7 +277,7 @@
 
     syncSelectState(roleSelect);
 
-    registerForm.addEventListener('submit', function (event) {
+    registerForm.addEventListener('submit', async function (event) {
       event.preventDefault();
       clearBanner();
 
@@ -308,42 +290,52 @@
 
       if (!valid) return;
 
-      const newUser = {
-        id: Date.now().toString(36),
-        name: fullNameInput.value.trim(),
-        email: emailInput.value.trim().toLowerCase(),
-        password: passwordInput.value,
-        role: roleSelect.value,
-        createdAt: new Date().toISOString()
-      };
+      const submitBtn = registerForm.querySelector('button[type="submit"]');
+      if (submitBtn) submitBtn.disabled = true;
 
-      const existingUsers = readJsonStorage(STORAGE_KEY, []);
-      const duplicate = existingUsers.some(function (u) {
-        return u.email === newUser.email;
-      });
+      try {
+        const response = await fetch(API_BASE_URL + '/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            name: fullNameInput.value.trim(),
+            email: emailInput.value.trim().toLowerCase(),
+            password: passwordInput.value,
+            role: roleSelect.value
+          })
+        });
 
-      if (duplicate) {
-        setFieldError(emailInput, emailError, 'An account with this email already exists.');
-        showBanner('error', 'An account with this email is already registered.');
-        return;
+        const data = await response.json().catch(function () {
+          return {};
+        });
+
+        if (!response.ok) {
+          if (response.status === 409) {
+            setFieldError(emailInput, emailError, data.error || 'Email is already registered.');
+          }
+          showBanner('error', data.error || 'Could not create account. Please try again.');
+          return;
+        }
+
+        registerForm.reset();
+        syncSelectState(roleSelect);
+        if (resetPasswordToggle) resetPasswordToggle();
+        if (resetConfirmToggle) resetConfirmToggle();
+
+        completeAuthSession(
+          data.user,
+          data.token,
+          'Welcome to Plant World, ' +
+            data.user.name +
+            '! Opening ' +
+            (data.user.role === 'admin' ? 'admin dashboard...' : 'your garden...')
+        );
+      } catch (_) {
+        showBanner('error', 'Unable to reach the authentication server. Please try again.');
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
       }
-
-      existingUsers.push(newUser);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(existingUsers));
-
-      const roleLabel = roleSelect.options[roleSelect.selectedIndex].text;
-      registerForm.reset();
-      syncSelectState(roleSelect);
-      if (resetPasswordToggle) resetPasswordToggle();
-      if (resetConfirmToggle) resetConfirmToggle();
-
-      completeAuthSession(
-        newUser.name,
-        newUser.email,
-        newUser.role,
-        roleLabel,
-        'Welcome to Plant World, ' + newUser.name + '! Opening ' + (newUser.role === 'admin' ? 'admin dashboard...' : 'your garden...')
-      );
     });
   }
 
@@ -403,7 +395,7 @@
 
     syncSelectState(roleSelect);
 
-    signinForm.addEventListener('submit', function (event) {
+    signinForm.addEventListener('submit', async function (event) {
       event.preventDefault();
       clearBanner();
 
@@ -415,41 +407,58 @@
 
       if (!valid) return;
 
+      const submitBtn = signinForm.querySelector('button[type="submit"]');
+      if (submitBtn) submitBtn.disabled = true;
+
       const email = emailInput.value.trim().toLowerCase();
       const password = passwordInput.value;
       const role = roleSelect.value;
       const roleLabel = roleSelect.options[roleSelect.selectedIndex].text;
 
-      const existingUsers = readJsonStorage(STORAGE_KEY, []);
-      const matchedUser = existingUsers.find(function (u) {
-        return u.email === email;
-      });
+      try {
+        const response = await fetch(API_BASE_URL + '/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            email: email,
+            password: password,
+            role: role
+          })
+        });
 
-      if (matchedUser) {
-        if (matchedUser.password !== password) {
-          setFieldError(passwordInput, passwordError, 'Incorrect password. Please try again.');
-          showBanner('error', 'The password entered does not match this account.');
+        const data = await response.json().catch(function () {
+          return {};
+        });
+
+        if (!response.ok) {
+          if (response.status === 401) {
+            setFieldError(passwordInput, passwordError, 'Invalid email or password.');
+          } else if (response.status === 403) {
+            setFieldError(roleSelect, roleError, 'Selected role does not match your account.');
+          }
+          showBanner('error', data.error || 'Sign in failed. Please check your credentials.');
           return;
         }
-        if (matchedUser.role !== role) {
-          setFieldError(roleSelect, roleError, 'Selected role does not match your account.');
-          showBanner('error', 'Please select the role registered with this account.');
-          return;
-        }
+
+        if (resetPasswordToggle) resetPasswordToggle();
+        if (resetConfirmToggle) resetConfirmToggle();
+
+        completeAuthSession(
+          data.user,
+          data.token,
+          'Welcome back, ' +
+            data.user.name +
+            '! Signed in as ' +
+            roleLabel +
+            '. Opening ' +
+            (data.user.role === 'admin' ? 'admin dashboard...' : 'your garden...')
+        );
+      } catch (_) {
+        showBanner('error', 'Unable to reach the authentication server. Please try again.');
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
       }
-
-      const displayName = matchedUser ? matchedUser.name : email.split('@')[0];
-
-      if (resetPasswordToggle) resetPasswordToggle();
-      if (resetConfirmToggle) resetConfirmToggle();
-
-      completeAuthSession(
-        displayName,
-        email,
-        role,
-        roleLabel,
-        'Welcome back, ' + displayName + '! Signed in as ' + roleLabel + '. Opening ' + (role === 'admin' ? 'admin dashboard...' : 'your garden...')
-      );
     });
   }
 
