@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: greenguard-backend
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn backend.app:app --bind 0.0.0.0:$PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: FLASK_SECRET_KEY
+        generateValue: true
+      - key: PLANTNET_API_KEY
+        sync: false
+      - key: CROP_HEALTH_API_KEY
+        sync: false
