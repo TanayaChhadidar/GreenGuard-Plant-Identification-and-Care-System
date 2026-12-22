@@ -8,6 +8,7 @@
   'use strict';
 
   const API_BASE_STORAGE_KEY = 'plantWorld_apiBase';
+  const DEFAULT_CLOUD_API_BASE = 'https://greenguard-backend-pdi3.onrender.com';
 
   function resolveApiBaseUrl() {
     if (window.PLANT_WORLD_API_BASE) {
@@ -19,8 +20,12 @@
       const queryApi = params.get('api');
       if (queryApi) {
         const cleaned = queryApi.trim().replace(/\/+$/, '');
-        localStorage.setItem(API_BASE_STORAGE_KEY, cleaned);
-        return cleaned;
+        if (cleaned === 'reset' || cleaned === 'clear') {
+          localStorage.removeItem(API_BASE_STORAGE_KEY);
+        } else {
+          localStorage.setItem(API_BASE_STORAGE_KEY, cleaned);
+          return cleaned;
+        }
       }
       const saved = localStorage.getItem(API_BASE_STORAGE_KEY);
       if (saved) {
@@ -30,7 +35,7 @@
       // Ignore storage or URLSearchParams errors
     }
 
-    if (window.location.port === '5000') {
+    if (window.location.port === '5000' || window.location.origin === DEFAULT_CLOUD_API_BASE) {
       return '';
     }
 
@@ -39,17 +44,15 @@
       window.location.hostname === '127.0.0.1' ||
       window.location.protocol === 'file:';
 
-    return isLocalHost ? 'http://127.0.0.1:5000' : '';
+    if (isLocalHost) {
+      return 'http://127.0.0.1:5000';
+    }
+
+    return window.location.hostname.endsWith('.github.io') ? DEFAULT_CLOUD_API_BASE : '';
   }
 
   function isHostedWithoutBackend() {
-    return (
-      !resolveApiBaseUrl() &&
-      window.location.port !== '5000' &&
-      window.location.hostname !== 'localhost' &&
-      window.location.hostname !== '127.0.0.1' &&
-      window.location.protocol !== 'file:'
-    );
+    return false;
   }
 
   window.PLANT_WORLD_API = {
