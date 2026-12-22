@@ -92,19 +92,21 @@ The static frontend is configured to deploy automatically via [pages.yml](.githu
 3. Push to `main` (or run the **Deploy to GitHub Pages** workflow manually from the **Actions** tab).
 4. Your site will be live at `https://sonalfulkar05.github.io/GreenGuard-Plant-Identification-and-Care-System/`.
 
-> **Connecting a live Flask backend:** GitHub Pages serves static HTML/CSS/JS only. After deploying the backend below, open your Pages site once with `?api=https://your-backend-url` (for example `https://sonalfulkar05.github.io/GreenGuard-Plant-Identification-and-Care-System/identifier.html?api=https://greenguard-backend.onrender.com`) to save the backend URL in the browser.
+> **Connected Live Backend:** GitHub Pages automatically connects to `https://greenguard-backend-pdi3.onrender.com` via [js/api-config.js](js/api-config.js) (you can still override it anytime with `?api=https://your-backend-url` or reset with `?api=reset`).
 
 ---
 
-## ☁️ Deploying the Flask Backend
+## ☁️ Full Cloud Deployment (Frontend + Backend + Database)
 
-The repository includes deployment configs for **Render** (`render.yaml`), **Railway / Heroku** (`Procfile`), and **Docker** (`Dockerfile`):
+[render.yaml](render.yaml) provisions **everything in the cloud** in one step on Render (free tier):
+- **Web Service (`greenguard-backend`)**: serves the HTML/CSS/JS frontend and Flask API endpoints together over HTTPS (`https://greenguard-backend.onrender.com`).
+- **Managed PostgreSQL (`greenguard-db`)**: automatically wired to `DATABASE_URL` for persistent saved plants and reminders.
 
-### Option A: Render (Free Tier via Blueprint)
+### Option A: Render Blueprint (Recommended — Everything on Cloud)
 1. Sign in to [Render](https://render.com) and click **New + → Blueprint**.
 2. Connect `sonalfulkar05/GreenGuard-Plant-Identification-and-Care-System` (Render reads [render.yaml](render.yaml) automatically).
 3. Enter your `PLANTNET_API_KEY` environment variable when prompted (leave `CROP_HEALTH_API_KEY` blank to use the Kindwise keyless trial endpoint).
-4. Once live (for example `https://greenguard-backend.onrender.com`), verify `https://<your-service>.onrender.com/health` returns `{"status": "ok"}`.
+4. Once live, open `https://<your-service>.onrender.com/` directly to use the entire app (or check `/health` for `{"status": "ok"}`).
 
 ### Option B: Railway / Procfile Host
 1. Create a new project from the GitHub repository—Railway detects [Procfile](Procfile) (`gunicorn backend.app:app --bind 0.0.0.0:$PORT`).
