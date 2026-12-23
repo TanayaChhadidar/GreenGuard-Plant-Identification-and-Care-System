@@ -71,63 +71,39 @@
           <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
           <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
         </svg>
-        <span id="collectionCountText">4 plants in your collection</span>
+        <span id="collectionCountText">0 plants in your collection</span>
       </span>
     </section>
 
-    <!-- 4-Column Plant Cards -->
-    <section class="plant-grid" id="plantGrid" aria-label="Your plants">
-      <article class="surface-card plant-card">
-        <div class="plant-card__media">
-          <img src="assets/monstera-deliciosa.jpg" alt="Monstera Deliciosa" class="plant-card__img" />
-        </div>
-        <div class="plant-card__body">
-          <h2 class="plant-card__name">Monstera Deliciosa</h2>
-          <p class="plant-card__meta">Added 3 weeks ago</p>
-          <button type="button" class="care-status-pill care-status-pill--due" data-status-toggle>
-            Water due today
-          </button>
-        </div>
-      </article>
+    <div id="gardenStatusBanner" class="status-banner" role="status" aria-live="polite" style="margin-bottom: 16px;"></div>
 
-      <article class="surface-card plant-card">
-        <div class="plant-card__media">
-          <img src="assets/snake-plant.jpg" alt="Snake Plant" class="plant-card__img" />
-        </div>
-        <div class="plant-card__body">
-          <h2 class="plant-card__name">Snake Plant</h2>
-          <p class="plant-card__meta">Added 1 month ago</p>
-          <button type="button" class="care-status-pill care-status-pill--healthy" data-status-toggle>
-            Healthy
-          </button>
-        </div>
-      </article>
+    <!-- Empty State when no plants are saved -->
+    <div class="surface-card garden-empty-card" id="plantEmptyState" hidden>
+      <p class="garden-empty-card__title">Your garden is empty</p>
+      <p class="garden-empty-card__desc">Identify a plant and click <strong>Save Plant</strong> to add it to My Garden.</p>
+      <a href="identifier.html" class="btn-outline">Identify a Plant</a>
+    </div>
 
-      <article class="surface-card plant-card">
-        <div class="plant-card__media">
-          <img src="assets/peace-lily.jpg" alt="Peace Lily" class="plant-card__img" />
-        </div>
-        <div class="plant-card__body">
-          <h2 class="plant-card__name">Peace Lily</h2>
-          <p class="plant-card__meta">Added 2 weeks ago</p>
-          <button type="button" class="care-status-pill care-status-pill--soon" data-status-toggle>
-            Fertilize tomorrow
-          </button>
-        </div>
-      </article>
+    <!-- Dynamic Saved Plant Cards -->
+    <section class="plant-grid" id="plantGrid" aria-label="Your saved plants"></section>
 
-      <article class="surface-card plant-card">
-        <div class="plant-card__media">
-          <img src="assets/rose-plant.jpg" alt="Rose Plant" class="plant-card__img" />
+    <!-- Saved Diseases Section -->
+    <section class="saved-diseases-section" id="savedDiseasesSection" aria-label="Saved diseases">
+      <div class="garden-section-head">
+        <div>
+          <p class="page-header__eyebrow">HEALTH JOURNAL</p>
+          <h2 class="garden-section-head__title">Saved Diseases</h2>
         </div>
-        <div class="plant-card__body">
-          <h2 class="plant-card__name">Rose Plant</h2>
-          <p class="plant-card__meta">Added 5 days ago</p>
-          <button type="button" class="care-status-pill care-status-pill--due" data-status-toggle>
-            Prune Friday
-          </button>
-        </div>
-      </article>
+        <span class="garden-count-pill garden-count-pill--soft" id="diseaseCountText">0 saved diseases</span>
+      </div>
+
+      <div class="surface-card garden-empty-card" id="diseaseEmptyState" hidden>
+        <p class="garden-empty-card__title">No saved disease records yet</p>
+        <p class="garden-empty-card__desc">Scan a leaf on Disease Detection and click <strong>Save Disease</strong> to keep its treatment guide here.</p>
+        <a href="disease.html" class="btn-outline">Scan a Leaf</a>
+      </div>
+
+      <section class="plant-grid" id="diseaseGrid" aria-label="Your saved diseases"></section>
     </section>
 
     <!-- Two-Column Care Tips & Disease Prevention -->
@@ -298,6 +274,7 @@
     </div>
   </footer>
 
+  <script src="js/api-config.js"></script>
   <script src="js/garden.js"></script>
 </body>
 </html>
