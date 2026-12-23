@@ -1,12 +1,12 @@
 /**
  * Plant World (GreenGuard) — Contact Us Form Logic
- * Validates inputs and stores submitted inquiries in localStorage.
+ * Validates inputs and submits inquiries to POST /api/contact (Supabase PostgreSQL).
  */
 
 (function () {
   'use strict';
 
-  const CONTACT_KEY = 'plantWorld_contactMessages';
+  const apiConfig = window.PLANT_WORLD_API;
 
   const contactForm = document.getElementById('contactForm');
   if (!contactForm) return;
@@ -47,7 +47,10 @@
   });
 
   emailInput.addEventListener('input', function () {
-    if (emailInput.classList.contains('is-invalid') && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.value.trim())) {
+    if (
+      emailInput.classList.contains('is-invalid') &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.value.trim())
+    ) {
       setError(emailInput, emailError, '');
     }
   });
@@ -58,7 +61,7 @@
     }
   });
 
-  contactForm.addEventListener('submit', function (event) {
+  contactForm.addEventListener('submit', async function (event) {
     event.preventDefault();
 
     const name = nameInput.value.trim();
@@ -91,23 +94,45 @@
 
     if (!valid) return;
 
-    let saved = [];
+    const submitBtn = contactForm.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+
     try {
-      saved = JSON.parse(localStorage.getItem(CONTACT_KEY) || '[]');
+      const fetcher = apiConfig && apiConfig.authFetch ? apiConfig.authFetch : fetch;
+      const url =
+        apiConfig && apiConfig.authFetch
+          ? '/api/contact'
+          : 'http://127.0.0.1:5000/api/contact';
+
+      const response = await fetcher(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: name,
+          email: email,
+          topic: topic,
+          message: message
+        })
+      });
+
+      const data = await response.json().catch(function () {
+        return {};
+      });
+
+      if (!response.ok) {
+        showBanner('error', data.error || 'Could not submit your message. Please try again.');
+        return;
+      }
+
+      showBanner(
+        'success',
+        'Thank you, ' + name + '! Your ' + topic.toLowerCase() + ' message has been saved.'
+      );
+      contactForm.reset();
     } catch (_) {
-      saved = [];
+      showBanner('error', 'Unable to reach the server to submit your message.');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
-
-    saved.unshift({
-      name: name,
-      email: email,
-      topic: topic,
-      message: message,
-      sentAt: new Date().toISOString()
-    });
-    localStorage.setItem(CONTACT_KEY, JSON.stringify(saved.slice(0, 20)));
-
-    showBanner('success', 'Thank you, ' + name + '! Your ' + topic.toLowerCase() + ' message has been received.');
-    contactForm.reset();
   });
 })();
