@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Disease Details — Plant World</title>
+  <link rel="stylesheet" href="css/design-system.css" />
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/details.css" />
+</head>
+<body class="app-body">
+  <header class="app-navbar">
+    <div class="app-navbar__inner">
+      <a href="garden.html" class="app-brand" aria-label="Plant World home">
+        <span class="app-brand__badge" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+          </svg>
+        </span>
+        <span>Plant World</span>
+      </a>
+
+      <nav class="app-nav" aria-label="Primary">
+        <a href="garden.html" class="app-nav__link is-active">Home</a>
+        <a href="reminders.html" class="app-nav__link">Reminders</a>
+        <a href="identifier.html" class="app-nav__link">AI Identifier</a>
+        <a href="disease.html" class="app-nav__link">Disease Detection</a>
+        <a href="about.html" class="app-nav__link">About Us</a>
+      </nav>
+
+      <div class="app-navbar__user">
+        <span class="app-navbar__greeting" id="userGreeting">Hi, Gardener</span>
+        <button type="button" class="btn-outline btn-logout" id="logoutBtn">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <a href="garden.html#savedDiseasesSection" class="details-back">&larr; Back to Saved Diseases</a>
+
+    <div id="diseaseDetailsBanner" class="status-banner" role="status" aria-live="polite" style="margin-bottom: 16px;"></div>
+
+    <div id="diseaseLoadingCard" class="surface-card details-state-card">
+      <p>Loading saved disease details...</p>
+    </div>
+
+    <div id="diseaseDetailsShell" class="details-shell" hidden>
+      <section class="surface-card details-hero-card" aria-label="Saved diagnosis overview">
+        <div class="details-media">
+          <img id="diseaseHeroImage" src="assets/monstera-deliciosa.jpg" alt="Diagnosed plant sample" />
+        </div>
+
+        <div>
+          <div class="details-badges">
+            <span class="details-pill details-pill--warn" id="diseaseRiskBadge">MODERATE</span>
+            <span class="details-pill" id="diseasePathogenBadge">Pathogen</span>
+          </div>
+
+          <h1 class="details-title" id="diseaseCommonName">Disease Name</h1>
+          <p class="details-scientific" id="diseaseScientificName">Scientific Name</p>
+
+          <div class="details-meta-grid" id="diseaseMetaGrid"></div>
+
+          <div class="details-actions">
+            <a href="disease.html" class="btn-outline">Run New Diagnosis</a>
+            <button type="button" class="btn-danger-outline" id="removeDiseaseBtn">Remove Saved Disease</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="details-info-blocks" aria-label="Diagnosis details and treatments">
+        <article class="surface-card details-info-block">
+          <h2>Symptoms</h2>
+          <p id="diseaseSymptomsText">Not specified</p>
+        </article>
+
+        <article class="surface-card details-info-block">
+          <h2>Causes &amp; Spread</h2>
+          <p id="diseaseCausesText">Not specified</p>
+        </article>
+
+        <article class="surface-card details-info-block">
+          <h2>Organic Treatment</h2>
+          <p id="diseaseOrganicText">Not specified</p>
+        </article>
+
+        <article class="surface-card details-info-block">
+          <h2>Chemical Control</h2>
+          <p id="diseaseChemicalText">Not specified</p>
+        </article>
+
+        <article class="surface-card details-info-block">
+          <h2>Prevention Guidelines</h2>
+          <ul id="diseasePreventionList"></ul>
+        </article>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api-config.js"></script>
+  <script src="js/disease-details.js"></script>
+</body>
+</html>
