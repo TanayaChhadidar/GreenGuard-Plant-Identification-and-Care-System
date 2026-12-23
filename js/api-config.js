@@ -85,8 +85,18 @@
 
   function clearSession() {
     try {
-      localStorage.removeItem(CURRENT_USER_KEY);
-      localStorage.removeItem(AUTH_TOKEN_KEY);
+      [
+        CURRENT_USER_KEY,
+        AUTH_TOKEN_KEY,
+        'plantWorld_identifiedSample',
+        'plantWorld_identifiedResults',
+        'plantWorld_savedPlants',
+        'plantWorld_careReminders',
+        'plantWorld_loginRecords',
+        'plantWorld_contactMessages'
+      ].forEach(function (key) {
+        localStorage.removeItem(key);
+      });
     } catch (_) {
       // Ignore storage errors
     }
