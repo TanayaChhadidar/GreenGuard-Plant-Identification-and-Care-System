@@ -1,48 +1,79 @@
 import base64
-import os
-import time
 from datetime import date
+import io
+import json
+import os
 
-import requests
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, g, jsonify, request, send_from_directory
 from flask_cors import CORS
 from flask_login import LoginManager
+import requests
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENV_FILE = os.path.join(ROOT_DIR, ".env")
 
 
 def _load_local_env(env_path):
-    """Load key=value pairs from .env into os.environ without overwriting existing vars."""
+    """Load key=value pairs from root .env into os.environ for unset/empty variables."""
+    parsed_items = {}
     try:
-        from dotenv import load_dotenv
+        from dotenv import dotenv_values
 
-        load_dotenv(env_path)
-        return
+        parsed_items = {k: v for k, v in dotenv_values(env_path).items() if k and v is not None}
     except ImportError:
-        pass
+        if not os.path.isfile(env_path):
+            return
+        with open(env_path, "r", encoding="utf-8") as handle:
+            for raw_line in handle:
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, val = line.split("=", 1)
+                key = key.strip()
+                val = val.strip().strip('"').strip("'")
+                if key:
+                    parsed_items[key] = val
 
-    if not os.path.isfile(env_path):
-        return
-
-    with open(env_path, "r", encoding="utf-8") as handle:
-        for raw_line in handle:
-            line = raw_line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            key, val = line.split("=", 1)
-            key = key.strip()
-            val = val.strip().strip('"').strip("'")
-            if key:
-                os.environ.setdefault(key, val)
+    for key, val in parsed_items.items():
+        if not os.environ.get(key):
+            os.environ[key] = val
 
 
-_load_local_env(ENV_FILE)
+if not os.environ.get("PYTEST_CURRENT_TEST"):
+    _load_local_env(ENV_FILE)
 
 try:
-    from backend.modules import Reminder, ScannedPlant, User, db
+    from backend.api_routes import api_bp, upsert_plant_species
+    from backend.auth import auth_required, get_authenticated_user
+    from backend.database import (
+        build_database_uri,
+        build_engine_options,
+        check_database_connection,
+        register_db_error_handlers,
+    )
+    from backend.modules import DiseaseDiagnosis, Reminder, SavedPlant, ScannedPlant, User, db
+    from backend.storage import (
+        BUCKET_DIAGNOSES,
+        BUCKET_IDENTIFICATIONS,
+        resolve_image_url,
+        upload_image,
+    )
 except ImportError:
-    from modules import Reminder, ScannedPlant, User, db
+    from api_routes import api_bp, upsert_plant_species
+    from auth import auth_required, get_authenticated_user
+    from database import (
+        build_database_uri,
+        build_engine_options,
+        check_database_connection,
+        register_db_error_handlers,
+    )
+    from modules import DiseaseDiagnosis, Reminder, SavedPlant, ScannedPlant, User, db
+    from storage import (
+        BUCKET_DIAGNOSES,
+        BUCKET_IDENTIFICATIONS,
+        resolve_image_url,
+        upload_image,
+    )
 
 # -----------------------------
 # CONFIGURATION
@@ -65,34 +96,59 @@ def _get_crop_health_config():
     return api_key, url
 
 
+DEFAULT_FRONTEND_ORIGINS = (
+    "https://sonalfulkar05.github.io,"
+    "https://greenguard-backend-pdi3.onrender.com,"
+    "http://127.0.0.1:5000,"
+    "http://localhost:5000,"
+    "http://127.0.0.1:5500,"
+    "http://localhost:5500"
+)
+_raw_origins = os.environ.get("FRONTEND_ORIGINS", DEFAULT_FRONTEND_ORIGINS)
+ALLOWED_ORIGINS = [origin.strip() for origin in _raw_origins.split(",") if origin.strip()]
+
 app = Flask(__name__, static_folder=ROOT_DIR, static_url_path="")
-app.secret_key = os.environ.get("FLASK_SECRET_KEY") or os.urandom(24).hex()
+app.secret_key = (
+    os.environ.get("SECRET_KEY")
+    or os.environ.get("FLASK_SECRET_KEY")
+    or os.urandom(24).hex()
+)
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+if os.environ.get("RENDER") or os.environ.get("FLASK_ENV") == "production":
+    app.config["SESSION_COOKIE_SAMESITE"] = "None"
+    app.config["SESSION_COOKIE_SECURE"] = True
 
-CORS(app)
+CORS(
+    app,
+    resources={r"/*": {"origins": ALLOWED_ORIGINS}},
+    supports_credentials=True,
+    allow_headers=["Content-Type", "Authorization", "Accept-Language"],
+)
+app.register_blueprint(api_bp)
 
 # -----------------------------
-# DATABASE CONFIGURATION
+# DATABASE CONFIGURATION (Supabase PostgreSQL / Session Pooler)
 # -----------------------------
 
-DEFAULT_MYSQL_URI = "mysql+pymysql://root:@localhost:3306/plant_system"
-_raw_db_url = os.environ.get("DATABASE_URL", "").strip()
-if _raw_db_url.startswith("postgres://"):
-    _raw_db_url = _raw_db_url.replace("postgres://", "postgresql://", 1)
+_db_uri = build_database_uri(root_dir=ROOT_DIR)
+if _db_uri.startswith("sqlite") and not os.environ.get("PYTEST_CURRENT_TEST"):
+    print(
+        "Warning: DATABASE_URL is not set; using local SQLite fallback. "
+        "Set DATABASE_URL to your Supabase PostgreSQL Session Pooler URI."
+    )
 
-if _raw_db_url:
-    app.config["SQLALCHEMY_DATABASE_URI"] = _raw_db_url
-else:
-    try:
-        import pymysql  # noqa: F401
-
-        app.config["SQLALCHEMY_DATABASE_URI"] = DEFAULT_MYSQL_URI
-    except ImportError:
-        app.config["SQLALCHEMY_DATABASE_URI"] = (
-            f"sqlite:///{os.path.join(ROOT_DIR, 'plant_system.db')}"
-        )
-
+app.config["SQLALCHEMY_DATABASE_URI"] = _db_uri
+app.config["SQLALCHEMY_ENGINE_OPTIONS"] = build_engine_options(_db_uri)
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 db.init_app(app)
+register_db_error_handlers(app, db)
+
+try:
+    from flask_migrate import Migrate
+
+    migrate = Migrate(app, db, directory=os.path.join(ROOT_DIR, "migrations"))
+except ImportError:
+    migrate = None
 
 
 def _init_database_tables():
@@ -101,7 +157,7 @@ def _init_database_tables():
         try:
             db.create_all()
         except Exception as exc:
-            print(f"Warning: could not initialize database tables: {exc}")
+            print(f"Warning: could not initialize database tables ({exc.__class__.__name__}).")
 
 
 if not os.environ.get("PYTEST_CURRENT_TEST"):
@@ -179,9 +235,47 @@ def health_check():
     return jsonify({"status": "ok"}), 200
 
 
+@app.route("/health/db")
+def database_health_check():
+    """Verify active database connectivity (Supabase PostgreSQL or test DB)."""
+    ok, dialect, err = check_database_connection(db)
+    if ok:
+        return jsonify({"status": "ok", "database": "connected", "dialect": dialect}), 200
+    return jsonify({
+        "status": "error",
+        "database": "disconnected",
+        "dialect": dialect,
+        "error": err,
+    }), 503
+
+
 # -----------------------------
 # IDENTIFY PLANT (Pl@ntNet)
 # -----------------------------
+
+
+def _prepare_plantnet_image(image_bytes, filename, mimetype):
+    """Ensure uploaded image is JPEG or PNG for Pl@ntNet, converting WebP/other formats via Pillow."""
+    clean_mime = (mimetype or "").split(";")[0].strip().lower()
+    if clean_mime == "image/jpg":
+        clean_mime = "image/jpeg"
+
+    if clean_mime in {"image/jpeg", "image/png"}:
+        return image_bytes, filename or "plant.jpg", clean_mime
+
+    try:
+        from PIL import Image
+
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            rgb_img = img.convert("RGB")
+            out = io.BytesIO()
+            rgb_img.save(out, format="JPEG", quality=92)
+            base_name = os.path.splitext(filename or "plant")[0] or "plant"
+            return out.getvalue(), f"{base_name}.jpg", "image/jpeg"
+    except Exception as exc:
+        raise ValueError(
+            "Unsupported image format for plant identification. Please upload a JPEG or PNG photo."
+        ) from exc
 
 
 @app.route("/identify", methods=["POST"])
@@ -202,9 +296,14 @@ def identify_plant():
         }), 501
 
     try:
-        filename = file.filename or "plant.jpg"
-        mimetype = file.mimetype or "image/jpeg"
-        files = [("images", (filename, image_bytes, mimetype))]
+        upload_bytes, filename, mimetype = _prepare_plantnet_image(
+            image_bytes, file.filename or "plant.jpg", file.mimetype or "image/jpeg"
+        )
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    try:
+        files = [("images", (filename, upload_bytes, mimetype))]
 
         response = requests.post(
             PLANTNET_IDENTIFY_BASE_URL,
@@ -216,7 +315,16 @@ def identify_plant():
         if response.status_code == 404:
             return jsonify({"error": "No plant matches found"}), 404
 
-        response.raise_for_status()
+        if response.status_code >= 400:
+            err_msg = None
+            try:
+                err_msg = (response.json() or {}).get("message")
+            except ValueError:
+                err_msg = None
+            return jsonify({
+                "error": err_msg or f"PlantNet API returned HTTP {response.status_code}."
+            }), 400 if response.status_code < 500 else 502
+
         api_data = response.json()
 
         results = api_data.get("results") or []
@@ -241,10 +349,49 @@ def identify_plant():
                 "confidence": confidence,
             })
 
-        return jsonify({"results": plant_results})
+        current = get_authenticated_user()
+        stored_image_path = None
+        try:
+            stored_image_path = upload_image(
+                BUCKET_IDENTIFICATIONS,
+                upload_bytes,
+                mimetype,
+                owner_id=current.id if current else None,
+                local_root=ROOT_DIR,
+            )
+        except Exception:
+            stored_image_path = None
+
+        top_match = plant_results[0]
+        plant_record = upsert_plant_species(
+            scientific_name=top_match["scientific_name"],
+            common_name=top_match["common_name"],
+            family=top_match["family"],
+            genus=top_match["genus"],
+        )
+        scan = ScannedPlant(
+            user_id=current.id if current else None,
+            plant_id=plant_record.id,
+            common_name=top_match["common_name"],
+            scientific_name=top_match["scientific_name"],
+            family=top_match["family"],
+            genus=top_match["genus"],
+            confidence=top_match["confidence"],
+            image_path=stored_image_path,
+        )
+        db.session.add(scan)
+        db.session.commit()
+
+        return jsonify({
+            "results": plant_results,
+            "scan_id": scan.id,
+            "plant_id": plant_record.id,
+            "image_path": stored_image_path,
+            "image_url": resolve_image_url(stored_image_path),
+        })
 
     except requests.exceptions.RequestException as exc:
-        return jsonify({"error": f"PlantNet API request failed: {exc}"}), 502
+        return jsonify({"error": f"PlantNet API request failed ({exc.__class__.__name__})."}), 502
     except Exception as exc:
         return jsonify({"error": str(exc)}), 500
 
@@ -271,9 +418,14 @@ def detect_disease():
         return jsonify({"error": "No image file provided"}), 400
 
     encoded_images = []
+    primary_bytes = None
+    primary_mime = "image/jpeg"
     for file in uploaded_files[:5]:
         image_bytes = file.read()
         if image_bytes:
+            if primary_bytes is None:
+                primary_bytes = image_bytes
+                primary_mime = file.mimetype or "image/jpeg"
             encoded_images.append(base64.b64encode(image_bytes).decode("ascii"))
 
     if not encoded_images:
@@ -404,11 +556,63 @@ def detect_disease():
                 "images": ref_images,
             })
 
+        current = get_authenticated_user()
+        stored_image_path = None
+        if primary_bytes:
+            try:
+                stored_image_path = upload_image(
+                    BUCKET_DIAGNOSES,
+                    primary_bytes,
+                    primary_mime,
+                    owner_id=current.id if current else None,
+                    local_root=ROOT_DIR,
+                )
+            except Exception:
+                stored_image_path = None
+
+        saved_plant_id = None
+        raw_saved_id = request.form.get("saved_plant_id")
+        if raw_saved_id and current:
+            try:
+                saved_entry = db.session.get(SavedPlant, int(raw_saved_id))
+                if saved_entry and saved_entry.user_id == current.id:
+                    saved_plant_id = saved_entry.id
+            except ValueError:
+                pass
+
+        diagnosis_id = None
+        if diagnoses:
+            top_diag = diagnoses[0]
+            diag_record = DiseaseDiagnosis(
+                user_id=current.id if current else None,
+                saved_plant_id=saved_plant_id,
+                crop_name=", ".join(detected_crops) if detected_crops else None,
+                crop_health=crop_health,
+                disease_name=top_diag["common_name"],
+                scientific_name=top_diag["scientific_name"] or None,
+                pathogen_type=top_diag["pathogen_type"],
+                confidence=top_diag["confidence"],
+                risk_level=top_diag["risk_level"],
+                symptoms=top_diag["symptoms"] or None,
+                causes=top_diag["spreading"] or None,
+                treatment_organic=top_diag["treatment_organic"] or None,
+                treatment_chemical=top_diag["treatment_chemical"] or None,
+                preventive_measures=json.dumps(top_diag["preventive_measures"]),
+                image_path=stored_image_path,
+                is_saved=False,
+            )
+            db.session.add(diag_record)
+            db.session.commit()
+            diagnosis_id = diag_record.id
+
         return jsonify({
             "crop_health": crop_health,
             "crops": detected_crops,
             "access_token": api_data.get("access_token") or "",
             "results": diagnoses,
+            "diagnosis_id": diagnosis_id,
+            "image_path": stored_image_path,
+            "image_url": resolve_image_url(stored_image_path),
         })
 
     except requests.exceptions.RequestException as exc:
@@ -423,30 +627,18 @@ def detect_disease():
 
 
 @app.route("/save_plant", methods=["POST"])
+@auth_required
 def save_plant():
-    """Save an identified plant and uploaded image to the database."""
+    """Save an identified plant and uploaded image for the authenticated user."""
     if "plant_image" not in request.files:
         return jsonify({"error": "No image uploaded"}), 400
 
     try:
         file = request.files["plant_image"]
+        image_bytes = file.read()
+        mimetype = file.mimetype or "image/jpeg"
 
-        upload_folder = os.path.join(ROOT_DIR, "static", "uploads")
-        os.makedirs(upload_folder, exist_ok=True)
-
-        filename = f"{int(time.time() * 1000)}.jpg"
-        filepath = os.path.join(upload_folder, filename)
-        file.save(filepath)
-
-        raw_user_id = request.form.get("user_id")
-        try:
-            user_id = (
-                int(raw_user_id)
-                if raw_user_id not in (None, "", "null", "undefined")
-                else None
-            )
-        except ValueError:
-            user_id = None
+        user_id = g.current_user.id
 
         raw_confidence = request.form.get("confidence")
         try:
@@ -459,34 +651,67 @@ def save_plant():
             confidence = None
 
         common_name = request.form.get("common_name")
-        scientific_name = request.form.get("scientific_name")
+        scientific_name = request.form.get("scientific_name") or common_name or "Unknown"
         family = request.form.get("family")
         genus = request.form.get("genus")
 
-        query = ScannedPlant.query.filter_by(scientific_name=scientific_name)
-        if user_id is not None:
-            query = query.filter_by(user_id=user_id)
-        existing = query.first()
+        existing = ScannedPlant.query.filter_by(
+            scientific_name=scientific_name, user_id=user_id
+        ).first()
 
         if existing:
             return jsonify({"message": "Plant already exists"}), 200
 
-        rel_path = os.path.relpath(filepath, ROOT_DIR).replace("\\", "/")
-        plant = ScannedPlant(
+        stored_path = upload_image(
+            BUCKET_IDENTIFICATIONS,
+            image_bytes,
+            mimetype,
+            owner_id=user_id,
+            local_root=ROOT_DIR,
+        )
+
+        plant_catalog = upsert_plant_species(
+            scientific_name=scientific_name,
+            common_name=common_name,
+            family=family,
+            genus=genus,
+        )
+
+        scan = ScannedPlant(
             common_name=common_name,
             scientific_name=scientific_name,
             family=family,
             genus=genus,
             confidence=confidence,
             user_id=user_id,
-            image_path=rel_path,
+            plant_id=plant_catalog.id,
+            image_path=stored_path,
+        )
+        db.session.add(scan)
+        db.session.flush()
+
+        db.session.add(
+            SavedPlant(
+                user_id=user_id,
+                plant_id=plant_catalog.id,
+                scanned_plant_id=scan.id,
+                nickname=common_name,
+                confidence=confidence,
+                image_path=stored_path,
+            )
         )
 
-        db.session.add(plant)
         db.session.commit()
 
-        return jsonify({"message": "Plant saved successfully", "id": plant.id})
+        return jsonify({
+            "message": "Plant saved successfully",
+            "id": scan.id,
+            "image_path": stored_path,
+            "image_url": resolve_image_url(stored_path),
+        })
 
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
     except Exception as exc:
         return jsonify({"error": str(exc)}), 500
 
@@ -497,9 +722,10 @@ def save_plant():
 
 
 @app.route("/plants")
+@auth_required
 def get_plants():
-    """List all saved scanned plants from the database."""
-    plants = ScannedPlant.query.all()
+    """List scanned plants belonging to the authenticated user."""
+    plants = ScannedPlant.query.filter_by(user_id=g.current_user.id).all()
 
     plant_list = [
         {
@@ -510,6 +736,7 @@ def get_plants():
             "genus": plant.genus,
             "confidence": plant.confidence,
             "image_path": plant.image_path,
+            "image_url": resolve_image_url(plant.image_path),
         }
         for plant in plants
     ]
