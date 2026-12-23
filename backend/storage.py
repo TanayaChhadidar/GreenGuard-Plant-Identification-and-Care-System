@@ -24,6 +24,18 @@ MAX_PROFILE_BYTES = 5 * 1024 * 1024  # 5 MB
 
 
 def _get_supabase_config():
+    if not os.environ.get("PYTEST_CURRENT_TEST"):
+        try:
+            from backend.database import load_project_env
+
+            load_project_env()
+        except ImportError:
+            try:
+                from database import load_project_env
+
+                load_project_env()
+            except ImportError:
+                pass
     url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
     service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
     return url, service_key

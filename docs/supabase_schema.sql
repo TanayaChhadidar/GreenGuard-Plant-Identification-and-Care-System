@@ -68,17 +68,45 @@ CREATE TABLE IF NOT EXISTS saved_plants (
     id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     plant_id INTEGER NOT NULL REFERENCES plants(id) ON DELETE RESTRICT,
+    scanned_plant_id INTEGER REFERENCES scanned_plants(id) ON DELETE SET NULL,
     nickname VARCHAR(120),
     care_status VARCHAR(50) NOT NULL DEFAULT 'Healthy',
+    confidence DOUBLE PRECISION,
+    identification_details TEXT,
     notes TEXT,
     image_path TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT uq_saved_plants_user_plant UNIQUE (user_id, plant_id)
+    CONSTRAINT uq_saved_plants_user_scan UNIQUE (user_id, scanned_plant_id)
 );
+
+-- Idempotent upgrade path if saved_plants existed before migration 0002
+ALTER TABLE saved_plants ADD COLUMN IF NOT EXISTS scanned_plant_id INTEGER REFERENCES scanned_plants(id) ON DELETE SET NULL;
+ALTER TABLE saved_plants ADD COLUMN IF NOT EXISTS confidence DOUBLE PRECISION;
+ALTER TABLE saved_plants ADD COLUMN IF NOT EXISTS identification_details TEXT;
 
 CREATE INDEX IF NOT EXISTS ix_saved_plants_user_id ON saved_plants (user_id);
 CREATE INDEX IF NOT EXISTS ix_saved_plants_plant_id ON saved_plants (plant_id);
+CREATE INDEX IF NOT EXISTS ix_saved_plants_scanned_plant_id ON saved_plants (scanned_plant_id);
+
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'uq_saved_plants_user_plant'
+          AND conrelid = 'public.saved_plants'::regclass
+    ) THEN
+        ALTER TABLE saved_plants DROP CONSTRAINT uq_saved_plants_user_plant;
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'uq_saved_plants_user_scan'
+          AND conrelid = 'public.saved_plants'::regclass
+    ) THEN
+        ALTER TABLE saved_plants ADD CONSTRAINT uq_saved_plants_user_scan UNIQUE (user_id, scanned_plant_id);
+    END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS disease_diagnosis (
     id SERIAL PRIMARY KEY,
@@ -92,16 +120,25 @@ CREATE TABLE IF NOT EXISTS disease_diagnosis (
     confidence DOUBLE PRECISION,
     risk_level VARCHAR(30),
     symptoms TEXT,
+    causes TEXT,
     treatment_organic TEXT,
     treatment_chemical TEXT,
     preventive_measures TEXT,
     image_path TEXT,
+    is_saved BOOLEAN NOT NULL DEFAULT FALSE,
+    saved_at TIMESTAMPTZ,
     diagnosed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Idempotent upgrade path if disease_diagnosis existed before migration 0002
+ALTER TABLE disease_diagnosis ADD COLUMN IF NOT EXISTS causes TEXT;
+ALTER TABLE disease_diagnosis ADD COLUMN IF NOT EXISTS is_saved BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE disease_diagnosis ADD COLUMN IF NOT EXISTS saved_at TIMESTAMPTZ;
+
 CREATE INDEX IF NOT EXISTS ix_disease_diagnosis_user_id ON disease_diagnosis (user_id);
 CREATE INDEX IF NOT EXISTS ix_disease_diagnosis_saved_plant_id ON disease_diagnosis (saved_plant_id);
+CREATE INDEX IF NOT EXISTS ix_disease_diagnosis_is_saved ON disease_diagnosis (is_saved);
 CREATE INDEX IF NOT EXISTS ix_disease_diagnosis_diagnosed_at ON disease_diagnosis (diagnosed_at DESC);
 
 CREATE TABLE IF NOT EXISTS reminders (
@@ -118,7 +155,10 @@ CREATE TABLE IF NOT EXISTS reminders (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE reminders ADD COLUMN IF NOT EXISTS saved_plant_id INTEGER REFERENCES saved_plants(id) ON DELETE SET NULL;
+
 CREATE INDEX IF NOT EXISTS ix_reminders_user_id ON reminders (user_id);
+CREATE INDEX IF NOT EXISTS ix_reminders_saved_plant_id ON reminders (saved_plant_id);
 CREATE INDEX IF NOT EXISTS ix_reminders_due_date ON reminders (due_date);
 CREATE INDEX IF NOT EXISTS ix_reminders_user_status_due ON reminders (user_id, status, due_date);
 
@@ -136,6 +176,40 @@ CREATE TABLE IF NOT EXISTS contact_messages (
 CREATE INDEX IF NOT EXISTS ix_contact_messages_email ON contact_messages (email);
 CREATE INDEX IF NOT EXISTS ix_contact_messages_created_at ON contact_messages (created_at DESC);
 
+-- Application table Row-Level Security (Flask backend connects as postgres / service_role)
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.plants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.care_guidelines ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.scanned_plants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.saved_plants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.disease_diagnosis ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.reminders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.contact_messages ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "service_role_all_users" ON public.users;
+CREATE POLICY "service_role_all_users" ON public.users FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "service_role_all_plants" ON public.plants;
+CREATE POLICY "service_role_all_plants" ON public.plants FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "service_role_all_care_guidelines" ON public.care_guidelines;
+CREATE POLICY "service_role_all_care_guidelines" ON public.care_guidelines FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "service_role_all_scanned_plants" ON public.scanned_plants;
+CREATE POLICY "service_role_all_scanned_plants" ON public.scanned_plants FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "service_role_all_saved_plants" ON public.saved_plants;
+CREATE POLICY "service_role_all_saved_plants" ON public.saved_plants FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "service_role_all_disease_diagnosis" ON public.disease_diagnosis;
+CREATE POLICY "service_role_all_disease_diagnosis" ON public.disease_diagnosis FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "service_role_all_reminders" ON public.reminders;
+CREATE POLICY "service_role_all_reminders" ON public.reminders FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "service_role_all_contact_messages" ON public.contact_messages;
+CREATE POLICY "service_role_all_contact_messages" ON public.contact_messages FOR ALL TO service_role USING (true) WITH CHECK (true);
+
 -- Private Supabase Storage buckets (accessed via backend service_role + signed URLs)
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES
@@ -144,12 +218,20 @@ VALUES
     ('user-profiles', 'user-profiles', FALSE, 5242880, ARRAY['image/jpeg', 'image/png', 'image/webp'])
 ON CONFLICT (id) DO NOTHING;
 
--- RLS policy: keep buckets private from anonymous/public client reads; Flask backend uses service_role key
-ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "Deny anon reads on GreenGuard private buckets" ON storage.objects;
-CREATE POLICY "Deny anon reads on GreenGuard private buckets"
-    ON storage.objects
-    FOR SELECT
-    TO anon, authenticated
-    USING (bucket_id NOT IN ('plant-identifications', 'disease-diagnoses', 'user-profiles'));
+-- Supabase manages storage.objects ownership (supabase_storage_admin) and enables RLS by default.
+-- Do NOT run ALTER TABLE storage.objects here. Apply restrictive client guard if current role owns storage.objects.
+DO $$
+BEGIN
+    DROP POLICY IF EXISTS "Deny anon reads on GreenGuard private buckets" ON storage.objects;
+    DROP POLICY IF EXISTS "Restrict client access on GreenGuard private buckets" ON storage.objects;
+    CREATE POLICY "Restrict client access on GreenGuard private buckets"
+        ON storage.objects
+        AS RESTRICTIVE
+        FOR ALL
+        TO anon, authenticated
+        USING (bucket_id NOT IN ('plant-identifications', 'disease-diagnoses', 'user-profiles'))
+        WITH CHECK (bucket_id NOT IN ('plant-identifications', 'disease-diagnoses', 'user-profiles'));
+EXCEPTION
+    WHEN insufficient_privilege THEN
+        RAISE NOTICE 'Skipped storage.objects policy change: Supabase manages storage.objects ownership; private buckets (public=false) already block anon/authenticated reads and service_role uses signed URLs.';
+END $$;

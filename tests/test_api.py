@@ -1,11 +1,26 @@
+from datetime import date, timedelta
 import io
 import os
 from unittest.mock import MagicMock, patch
 
+os.environ["DATABASE_URL"] = ""
+os.environ.setdefault("PYTEST_CURRENT_TEST", "pytest")
+
 import pytest
+from sqlalchemy.exc import OperationalError
 
 from backend import app as backend_app
-from backend.modules import ScannedPlant, db
+from backend.database import build_database_uri, build_engine_options
+from backend.modules import (
+    ContactMessage,
+    DiseaseDiagnosis,
+    Reminder,
+    SavedPlant,
+    ScannedPlant,
+    User,
+    db,
+)
+from backend.storage import resolve_image_url, upload_image
 
 
 @pytest.fixture()
@@ -14,6 +29,8 @@ def client(tmp_path, monkeypatch):
     db_path = tmp_path / "test_plant_system.db"
     backend_app.app.config["TESTING"] = True
     backend_app.app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{db_path}"
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
     monkeypatch.setattr(backend_app, "ROOT_DIR", str(tmp_path))
 
     with backend_app.app.app_context():
@@ -24,10 +41,165 @@ def client(tmp_path, monkeypatch):
         db.drop_all()
 
 
+def _register_and_get_headers(client, name, email, password="password123", role="user"):
+    resp = client.post(
+        "/api/auth/register",
+        json={"name": name, "email": email, "password": password, "role": role},
+    )
+    assert resp.status_code == 201
+    token = resp.get_json()["token"]
+    return {"Authorization": f"Bearer {token}"}, resp.get_json()["user"]
+
+
 def test_health_check(client):
     response = client.get("/health")
     assert response.status_code == 200
     assert response.get_json() == {"status": "ok"}
+
+
+def test_database_health_check_connected(client):
+    response = client.get("/health/db")
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["status"] == "ok"
+    assert body["database"] == "connected"
+    assert body["dialect"] == "sqlite"
+
+
+def test_database_health_check_handles_failure(client):
+    with patch(
+        "backend.app.check_database_connection",
+        return_value=(False, "postgresql", "OperationalError"),
+    ):
+        response = client.get("/health/db")
+    assert response.status_code == 503
+    body = response.get_json()
+    assert body["database"] == "disconnected"
+    assert body["error"] == "OperationalError"
+
+
+def test_build_database_uri_adds_ssl_for_supabase_pooler():
+    raw = "postgres://postgres.proj:pw@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
+    uri = build_database_uri(raw_url=raw)
+    assert uri.startswith("postgresql://")
+    assert "sslmode=require" in uri
+
+
+def test_build_database_uri_preserves_existing_sslmode_and_local_postgres():
+    explicit = (
+        "postgresql://postgres.proj:pw@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
+        "?sslmode=verify-full"
+    )
+    assert "sslmode=verify-full" in build_database_uri(raw_url=explicit)
+
+    local_uri = "postgresql://postgres:pw@localhost:5432/plant_system"
+    assert build_database_uri(raw_url=local_uri) == local_uri
+
+
+def test_build_engine_options_for_postgres_vs_sqlite():
+    pg_opts = build_engine_options("postgresql://user:pw@host:5432/db")
+    assert pg_opts["pool_pre_ping"] is True
+    assert pg_opts["pool_recycle"] == 300
+    assert pg_opts["pool_size"] == 5
+
+    sqlite_opts = build_engine_options("sqlite:///local.db")
+    assert sqlite_opts == {"pool_pre_ping": True}
+
+
+def test_build_database_uri_encodes_at_in_password_and_rejects_invalid():
+    raw = "postgresql://postgres.proj:my@pass@aws-1-eu-west-1.pooler.supabase.com:5432/postgres"
+    uri = build_database_uri(raw_url=raw)
+    assert "my%40pass@" in uri
+    assert "sslmode=require" in uri
+
+    try:
+        build_database_uri(raw_url="mysql://user:pw@localhost:3306/db")
+        assert False, "Expected ValueError for unsupported scheme"
+    except ValueError:
+        pass
+
+    try:
+        build_database_uri(raw_url="postgresql:///missing_host")
+        assert False, "Expected ValueError for missing host"
+    except ValueError:
+        pass
+
+
+def test_build_database_uri_requires_url_in_production(monkeypatch):
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.setenv("DATABASE_URL", "")
+    try:
+        build_database_uri(raw_url="")
+        assert False, "Expected RuntimeError when DATABASE_URL is empty in production"
+    except RuntimeError as exc:
+        assert "DATABASE_URL is required" in str(exc)
+
+
+def test_load_project_env_reads_root_env_for_empty_vars(tmp_path, monkeypatch):
+    from backend.database import load_project_env
+
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "DATABASE_URL=postgresql://u:p@db.example.com:5432/app\n"
+        "SUPABASE_URL=https://proj.supabase.co\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("DATABASE_URL", "")
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+
+    assert load_project_env(root_dir=str(tmp_path)) is True
+    assert os.environ["DATABASE_URL"] == "postgresql://u:p@db.example.com:5432/app"
+    assert os.environ["SUPABASE_URL"] == "https://proj.supabase.co"
+
+
+def test_operational_error_returns_clean_503(client):
+    headers, _ = _register_and_get_headers(client, "DbErr", "dberr@example.com")
+    with patch("backend.app.ScannedPlant.query") as mock_query:
+        mock_query.filter_by.return_value.all.side_effect = OperationalError(
+            "SELECT 1", {}, Exception("connection refused")
+        )
+        response = client.get("/plants", headers=headers)
+    assert response.status_code == 503
+    assert "Database connection unavailable" in response.get_json()["error"]
+
+
+def test_auth_register_duplicate_login_and_me(client):
+    headers, user_data = _register_and_get_headers(
+        client, "Tanaya", "tanaya@example.com", password="secret123", role="user"
+    )
+    assert user_data["email"] == "tanaya@example.com"
+
+    # Password must be hashed, never stored in plaintext
+    db_user = User.query.filter_by(email="tanaya@example.com").first()
+    assert db_user is not None
+    assert db_user.password != "secret123"
+
+    # Duplicate email registration is rejected
+    dup_resp = client.post(
+        "/api/auth/register",
+        json={"name": "Other", "email": "tanaya@example.com", "password": "secret123"},
+    )
+    assert dup_resp.status_code == 409
+
+    # Wrong password returns 401
+    bad_login = client.post(
+        "/api/auth/login",
+        json={"email": "tanaya@example.com", "password": "wrongpassword"},
+    )
+    assert bad_login.status_code == 401
+
+    # Valid login + /api/auth/me
+    good_login = client.post(
+        "/api/auth/login",
+        json={"email": "tanaya@example.com", "password": "secret123", "role": "user"},
+    )
+    assert good_login.status_code == 200
+    assert good_login.get_json()["token"]
+
+    me_resp = client.get("/api/auth/me", headers=headers)
+    assert me_resp.status_code == 200
+    assert me_resp.get_json()["user"]["email"] == "tanaya@example.com"
 
 
 def test_identify_requires_image(client):
@@ -44,8 +216,10 @@ def test_identify_requires_api_key(client, monkeypatch):
     assert "PLANTNET_API_KEY" in response.get_json()["error"]
 
 
-def test_identify_parses_plantnet_results(client, monkeypatch):
+def test_identify_parses_and_records_user_scan_history(client, monkeypatch):
     monkeypatch.setenv("PLANTNET_API_KEY", "test-key")
+    headers, _ = _register_and_get_headers(client, "User A", "usera@example.com")
+
     mock_resp = MagicMock()
     mock_resp.status_code = 200
     mock_resp.json.return_value = {
@@ -73,15 +247,111 @@ def test_identify_parses_plantnet_results(client, monkeypatch):
 
     with patch("backend.app.requests.post", return_value=mock_resp):
         data = {"plant_image": (io.BytesIO(b"fake-jpeg-bytes"), "leaf.jpg")}
-        response = client.post("/identify", data=data, content_type="multipart/form-data")
+        response = client.post(
+            "/identify", data=data, headers=headers, content_type="multipart/form-data"
+        )
 
     assert response.status_code == 200
     body = response.get_json()
     assert len(body["results"]) == 2
     assert body["results"][0]["common_name"] == "Dumb cane"
     assert body["results"][0]["confidence"] == 91.23
-    # Empty commonNames falls back to scientific_name without raising IndexError
     assert body["results"][1]["common_name"] == "Aglaonema commutatum"
+
+    scans_resp = client.get("/api/scans", headers=headers)
+    assert scans_resp.status_code == 200
+    assert len(scans_resp.get_json()["scans"]) == 1
+
+
+def test_identify_converts_webp_to_jpeg_and_hides_api_key_on_error(client, monkeypatch):
+    monkeypatch.setenv("PLANTNET_API_KEY", "secret-plantnet-key")
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 8), color=(34, 139, 34)).save(buf, format="WEBP")
+    webp_bytes = buf.getvalue()
+
+    mock_ok = MagicMock()
+    mock_ok.status_code = 200
+    mock_ok.json.return_value = {
+        "results": [
+            {
+                "score": 0.85,
+                "species": {
+                    "commonNames": ["Weeping fig"],
+                    "scientificNameWithoutAuthor": "Ficus benjamina",
+                    "family": {"scientificNameWithoutAuthor": "Moraceae"},
+                    "genus": {"scientificNameWithoutAuthor": "Ficus"},
+                },
+            }
+        ]
+    }
+
+    with patch("backend.app.requests.post", return_value=mock_ok) as post_mock:
+        resp = client.post(
+            "/identify",
+            data={"plant_image": (io.BytesIO(webp_bytes), "download.webp", "image/webp")},
+            content_type="multipart/form-data",
+        )
+    assert resp.status_code == 200
+    sent_files = post_mock.call_args.kwargs["files"]
+    assert sent_files[0][1][0].endswith(".jpg")
+    assert sent_files[0][1][2] == "image/jpeg"
+
+    mock_err = MagicMock()
+    mock_err.status_code = 400
+    mock_err.json.return_value = {"message": "Unsupported image content"}
+    with patch("backend.app.requests.post", return_value=mock_err):
+        err_resp = client.post(
+            "/identify",
+            data={"plant_image": (io.BytesIO(webp_bytes), "download.webp", "image/webp")},
+            content_type="multipart/form-data",
+        )
+    assert err_resp.status_code == 400
+    assert "secret-plantnet-key" not in err_resp.get_json()["error"]
+
+
+def test_garden_crud_and_user_isolation(client):
+    headers_a, _ = _register_and_get_headers(client, "Alice", "alice@example.com")
+    headers_b, _ = _register_and_get_headers(client, "Bob", "bob@example.com")
+
+    create_resp = client.post(
+        "/api/garden",
+        headers=headers_a,
+        json={
+            "common_name": "Monstera",
+            "scientific_name": "Monstera deliciosa",
+            "family": "Araceae",
+            "genus": "Monstera",
+        },
+    )
+    assert create_resp.status_code == 201
+    saved_id = create_resp.get_json()["plant"]["id"]
+
+    # User B cannot see, update, or delete User A's garden plant
+    assert len(client.get("/api/garden", headers=headers_b).get_json()["plants"]) == 0
+    assert (
+        client.patch(
+            f"/api/garden/{saved_id}",
+            headers=headers_b,
+            json={"care_status": "Water due today"},
+        ).status_code
+        == 404
+    )
+    assert client.delete(f"/api/garden/{saved_id}", headers=headers_b).status_code == 404
+
+    # User A can update and delete
+    patch_resp = client.patch(
+        f"/api/garden/{saved_id}",
+        headers=headers_a,
+        json={"care_status": "Water due today"},
+    )
+    assert patch_resp.status_code == 200
+    assert patch_resp.get_json()["plant"]["care_status"] == "Water due today"
+
+    del_resp = client.delete(f"/api/garden/{saved_id}", headers=headers_a)
+    assert del_resp.status_code == 200
+    assert SavedPlant.query.count() == 0
 
 
 def test_detect_disease_requires_image(client):
@@ -90,7 +360,9 @@ def test_detect_disease_requires_image(client):
     assert "error" in response.get_json()
 
 
-def test_detect_disease_parses_kindwise_response(client):
+def test_detect_disease_parses_and_saves_history(client):
+    headers, _ = _register_and_get_headers(client, "Sonal", "sonal@example.com")
+
     mock_resp = MagicMock()
     mock_resp.status_code = 200
     mock_resp.json.return_value = {
@@ -105,7 +377,10 @@ def test_detect_disease_parses_kindwise_response(client):
                         "scientific_name": "Alternaria solani",
                         "probability": 0.84,
                         "similar_images": [
-                            {"url_small": "https://example.com/early-blight.jpg", "citation": "Test"}
+                            {
+                                "url_small": "https://example.com/early-blight.jpg",
+                                "citation": "Test",
+                            }
                         ],
                         "details": {
                             "type": "Fungi",
@@ -130,7 +405,9 @@ def test_detect_disease_parses_kindwise_response(client):
 
     with patch("backend.app.requests.post", return_value=mock_resp):
         data = {"plant_image": (io.BytesIO(b"fake-jpeg-bytes"), "tomato.jpg")}
-        response = client.post("/detect_disease", data=data, content_type="multipart/form-data")
+        response = client.post(
+            "/detect_disease", data=data, headers=headers, content_type="multipart/form-data"
+        )
 
     assert response.status_code == 200
     body = response.get_json()
@@ -141,8 +418,135 @@ def test_detect_disease_parses_kindwise_response(client):
     assert body["results"][0]["confidence"] == 84.0
     assert body["results"][0]["risk_level"] == "high"
 
+    history = client.get("/api/diagnoses", headers=headers)
+    assert history.status_code == 200
+    assert len(history.get_json()["diagnoses"]) == 1
+    assert DiseaseDiagnosis.query.count() == 1
+
+
+def test_reminders_crud_and_buckets(client):
+    headers, _ = _register_and_get_headers(client, "Maya", "maya@example.com")
+    other_headers, _ = _register_and_get_headers(client, "Liam", "liam@example.com")
+    today = date.today()
+
+    # Creating reminder without saved_plant_id must fail
+    no_plant_resp = client.post(
+        "/api/reminders",
+        headers=headers,
+        json={"reminder_type": "Watering", "due_date": today.isoformat()},
+    )
+    assert no_plant_resp.status_code == 400
+
+    saved_ids = []
+    for plant in ["Snake Plant", "Jade Plant", "Peace Lily"]:
+        g_resp = client.post(
+            "/api/garden",
+            headers=headers,
+            json={"common_name": plant, "scientific_name": plant},
+        )
+        assert g_resp.status_code == 201
+        saved_ids.append(g_resp.get_json()["plant"]["id"])
+
+    # Another user cannot attach a reminder to Maya's saved plant
+    cross_resp = client.post(
+        "/api/reminders",
+        headers=other_headers,
+        json={
+            "saved_plant_id": saved_ids[0],
+            "reminder_type": "Watering",
+            "due_date": today.isoformat(),
+        },
+    )
+    assert cross_resp.status_code == 404
+
+    for saved_id, offset in zip(saved_ids, [-1, 0, 2]):
+        res = client.post(
+            "/api/reminders",
+            headers=headers,
+            json={
+                "saved_plant_id": saved_id,
+                "reminder_type": "Watering",
+                "due_date": (today + timedelta(days=offset)).isoformat(),
+            },
+        )
+        assert res.status_code == 201
+        assert res.get_json()["reminder"]["saved_plant_id"] == saved_id
+
+    list_resp = client.get("/api/reminders", headers=headers)
+    assert list_resp.status_code == 200
+    summary = list_resp.get_json()["summary"]
+    assert summary == {"overdue": 1, "today": 1, "upcoming": 1, "completed": 0}
+
+    rem_id = list_resp.get_json()["reminders"][0]["id"]
+    edit_resp = client.patch(
+        f"/api/reminders/{rem_id}",
+        headers=headers,
+        json={"reminder_type": "Fertilizing", "status": "Completed"},
+    )
+    assert edit_resp.status_code == 200
+    assert edit_resp.get_json()["reminder"]["reminder_type"] == "Fertilizing"
+    assert edit_resp.get_json()["reminder"]["status"] == "Completed"
+
+    # Deleting a saved plant cleans up its associated reminders safely
+    del_plant_resp = client.delete(f"/api/garden/{saved_ids[1]}", headers=headers)
+    assert del_plant_resp.status_code == 200
+
+    del_resp = client.delete(f"/api/reminders/{rem_id}", headers=headers)
+    assert del_resp.status_code == 200
+    assert Reminder.query.count() == 1
+
+
+def test_supabase_storage_upload_and_signed_url_mocked(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", "https://proj.supabase.co")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "service-secret")
+
+    upload_resp = MagicMock()
+    upload_resp.ok = True
+    upload_resp.raise_for_status = MagicMock()
+
+    sign_resp = MagicMock()
+    sign_resp.ok = True
+    sign_resp.json.return_value = {"signedURL": "/object/sign/plant-identifications/1/abc.jpg?token=xyz"}
+
+    with patch("backend.storage.requests.post", side_effect=[upload_resp, sign_resp]):
+        stored = upload_image("plant-identifications", b"jpeg-bytes", "image/jpeg", owner_id=1)
+        assert stored.startswith("sb://plant-identifications/1/")
+        signed = resolve_image_url(stored)
+        assert signed == "https://proj.supabase.co/storage/v1/object/sign/plant-identifications/1/abc.jpg?token=xyz"
+
+
+def test_admin_authorization_and_contact_messages(client):
+    # Unauthenticated access must be blocked before registering any user session
+    assert client.get("/api/admin/overview").status_code == 401
+
+    user_headers, _ = _register_and_get_headers(client, "Regular", "reg@example.com", role="user")
+    admin_headers, _ = _register_and_get_headers(client, "Admin", "admin@example.com", role="admin")
+
+    contact_resp = client.post(
+        "/api/contact",
+        json={
+            "name": "Guest",
+            "email": "guest@example.com",
+            "topic": "Support",
+            "message": "How do I reset reminders?",
+        },
+    )
+    assert contact_resp.status_code == 201
+    assert ContactMessage.query.count() == 1
+
+    # Non-admin access must be blocked
+    assert client.get("/api/admin/overview", headers=user_headers).status_code == 403
+
+    admin_resp = client.get("/api/admin/overview", headers=admin_headers)
+    assert admin_resp.status_code == 200
+    assert admin_resp.get_json()["counts"]["users"] == 2
+    assert admin_resp.get_json()["counts"]["contact_messages"] == 1
+
 
 def test_save_plant_and_get_plants(client, tmp_path):
+    assert client.get("/plants").status_code == 401
+    headers, _ = _register_and_get_headers(client, "Scanner", "scanner@example.com")
+
     payload = {
         "plant_image": (io.BytesIO(b"fake-jpeg-bytes"), "monstera.jpg"),
         "common_name": "Swiss cheese plant",
@@ -151,11 +555,12 @@ def test_save_plant_and_get_plants(client, tmp_path):
         "genus": "Monstera",
         "confidence": "94.5",
     }
-    save_resp = client.post("/save_plant", data=payload, content_type="multipart/form-data")
+    save_resp = client.post(
+        "/save_plant", data=payload, headers=headers, content_type="multipart/form-data"
+    )
     assert save_resp.status_code == 200
     assert save_resp.get_json()["message"] == "Plant saved successfully"
 
-    # Duplicate scientific_name should not create a second record
     dup_payload = {
         "plant_image": (io.BytesIO(b"fake-jpeg-bytes"), "monstera.jpg"),
         "common_name": "Swiss cheese plant",
@@ -164,14 +569,251 @@ def test_save_plant_and_get_plants(client, tmp_path):
         "genus": "Monstera",
         "confidence": "94.5",
     }
-    dup_resp = client.post("/save_plant", data=dup_payload, content_type="multipart/form-data")
+    dup_resp = client.post(
+        "/save_plant", data=dup_payload, headers=headers, content_type="multipart/form-data"
+    )
     assert dup_resp.status_code == 200
     assert dup_resp.get_json()["message"] == "Plant already exists"
 
-    list_resp = client.get("/plants")
+    list_resp = client.get("/plants", headers=headers)
     assert list_resp.status_code == 200
     plants = list_resp.get_json()
     assert len(plants) == 1
     assert plants[0]["scientific_name"] == "Monstera deliciosa"
     assert ScannedPlant.query.count() == 1
     assert os.path.exists(os.path.join(str(tmp_path), plants[0]["image_path"]))
+
+
+def test_new_user_empty_states_and_scan_not_auto_saved(client, monkeypatch):
+    headers, _ = _register_and_get_headers(client, "Fresh", "fresh@example.com")
+
+    # New user starts with completely empty garden, saved diseases, and reminders
+    assert client.get("/api/garden", headers=headers).get_json()["plants"] == []
+    assert client.get("/api/diseases/saved", headers=headers).get_json()["diseases"] == []
+    assert client.get("/api/reminders", headers=headers).get_json()["reminders"] == []
+
+    # Identifying a plant logs to scanned_plants, NOT saved_plants
+    monkeypatch.setenv("PLANTNET_API_KEY", "test-key")
+    mock_plantnet = MagicMock()
+    mock_plantnet.status_code = 200
+    mock_plantnet.json.return_value = {
+        "results": [
+            {
+                "score": 0.9,
+                "species": {
+                    "commonNames": ["Sunflower"],
+                    "scientificNameWithoutAuthor": "Helianthus annuus",
+                    "family": {"scientificNameWithoutAuthor": "Asteraceae"},
+                    "genus": {"scientificNameWithoutAuthor": "Helianthus"},
+                },
+            }
+        ]
+    }
+    with patch("backend.app.requests.post", return_value=mock_plantnet):
+        id_resp = client.post(
+            "/identify",
+            data={"plant_image": (io.BytesIO(b"fake-jpeg"), "sun.jpg")},
+            headers=headers,
+            content_type="multipart/form-data",
+        )
+    assert id_resp.status_code == 200
+    assert id_resp.get_json()["scan_id"]
+    assert client.get("/api/garden", headers=headers).get_json()["plants"] == []
+
+
+def test_multiple_plant_instances_and_plant_details_endpoint(client):
+    headers_a, _ = _register_and_get_headers(client, "Alice2", "alice2@example.com")
+    headers_b, _ = _register_and_get_headers(client, "Bob2", "bob2@example.com")
+
+    # Create two separate scan records of the same species
+    user_a = User.query.filter_by(email="alice2@example.com").first()
+    scan_1 = ScannedPlant(
+        common_name="Monstera",
+        scientific_name="Monstera deliciosa",
+        user_id=user_a.id,
+        image_path="uploads/s1.jpg",
+    )
+    scan_2 = ScannedPlant(
+        common_name="Monstera",
+        scientific_name="Monstera deliciosa",
+        user_id=user_a.id,
+        image_path="uploads/s2.jpg",
+    )
+    from backend.modules import db as _db
+    _db.session.add_all([scan_1, scan_2])
+    _db.session.commit()
+
+    first = client.post(
+        "/api/garden",
+        headers=headers_a,
+        json={
+            "scanned_plant_id": scan_1.id,
+            "common_name": "Monstera",
+            "scientific_name": "Monstera deliciosa",
+            "confidence": 91.5,
+            "image_path": "uploads/s1.jpg",
+        },
+    )
+    assert first.status_code == 201
+    first_id = first.get_json()["plant"]["id"]
+
+    # Re-saving the exact same scan is idempotent (no accidental duplicate)
+    dup_scan = client.post(
+        "/api/garden",
+        headers=headers_a,
+        json={
+            "scanned_plant_id": scan_1.id,
+            "common_name": "Monstera",
+            "scientific_name": "Monstera deliciosa",
+            "image_path": "uploads/s1.jpg",
+        },
+    )
+    assert dup_scan.status_code == 200
+    assert dup_scan.get_json()["plant"]["id"] == first_id
+
+    # Saving a second individual plant of the same species from a new scan is allowed
+    second = client.post(
+        "/api/garden",
+        headers=headers_a,
+        json={
+            "scanned_plant_id": scan_2.id,
+            "common_name": "Monstera",
+            "scientific_name": "Monstera deliciosa",
+            "image_path": "uploads/s2.jpg",
+        },
+    )
+    assert second.status_code == 201
+    assert second.get_json()["plant"]["id"] != first_id
+
+    # Attach reminder and check plant-details endpoint + isolation
+    rem_resp = client.post(
+        "/api/reminders",
+        headers=headers_a,
+        json={
+            "saved_plant_id": first_id,
+            "reminder_type": "Watering",
+            "due_date": date.today().isoformat(),
+        },
+    )
+    assert rem_resp.status_code == 201
+
+    details_a = client.get(f"/api/garden/{first_id}", headers=headers_a)
+    assert details_a.status_code == 200
+    assert details_a.get_json()["plant"]["confidence"] == 91.5
+    assert len(details_a.get_json()["reminders"]) == 1
+
+    assert client.get(f"/api/garden/{first_id}", headers=headers_b).status_code == 404
+
+
+def test_plant_care_extraction_enriches_details_from_api(client, monkeypatch):
+    headers, _ = _register_and_get_headers(client, "CareUser", "care@example.com")
+    monkeypatch.setenv("ALLOW_CARE_ENRICH_IN_TESTS", "1")
+
+    wiki_resp = MagicMock()
+    wiki_resp.ok = True
+    wiki_resp.json.return_value = {
+        "query": {
+            "pages": {
+                "123": {
+                    "extract": (
+                        "Monstera deliciosa is a tropical plant native to southern Mexico.\n\n"
+                        "== Cultivation ==\n"
+                        "It prefers bright indirect light and temperatures of 20–30 °C. "
+                        "It requires rich, well-draining soil with compost. "
+                        "Water moderately when the top inch of soil dries out. "
+                        "Moderate humidity keeps foliage healthy; fertilize monthly during spring."
+                    )
+                }
+            }
+        }
+    }
+
+    with patch("backend.plant_care.requests.get", return_value=wiki_resp):
+        create_resp = client.post(
+            "/api/garden",
+            headers=headers,
+            json={
+                "common_name": "Swiss cheese plant",
+                "scientific_name": "Monstera deliciosa",
+            },
+        )
+    assert create_resp.status_code == 201
+    plant = create_resp.get_json()["plant"]
+    assert "tropical plant" in (plant["description"] or "")
+    care = plant["care_guideline"]
+    assert care is not None
+    assert "bright indirect light" in (care["sunlight"] or "").lower()
+    assert "water" in (care["watering_frequency"] or "").lower()
+    assert "soil" in (care["soil_type"] or "").lower()
+    assert "20–30" in (care["temperature_range"] or "")
+    assert "humidity" in (care["humidity"] or "").lower()
+    assert "fertilize" in (care["fertilizing_schedule"] or "").lower()
+    assert len(care["watering_frequency"]) <= 120
+
+
+def test_saved_diseases_crud_and_isolation(client):
+    headers_a, _ = _register_and_get_headers(client, "Nina", "nina@example.com")
+    headers_b, _ = _register_and_get_headers(client, "Omar", "omar@example.com")
+
+    # Detection history with is_saved=False should NOT appear in saved diseases
+    user_a = User.query.filter_by(email="nina@example.com").first()
+    from backend.modules import db as _db
+    hist = DiseaseDiagnosis(
+        user_id=user_a.id,
+        crop_name="Tomato",
+        crop_health="unhealthy",
+        disease_name="Late blight",
+        scientific_name="Phytophthora infestans",
+        pathogen_type="Fungi",
+        confidence=88.0,
+        risk_level="high",
+        symptoms="Water-soaked dark leaf lesions.",
+        causes="Cool wet foliage.",
+        treatment_organic="Remove infected leaves.",
+        treatment_chemical="Copper fungicide.",
+        preventive_measures="Space plants for airflow.",
+        image_path="uploads/d1.jpg",
+        is_saved=False,
+    )
+    _db.session.add(hist)
+    _db.session.commit()
+
+    assert client.get("/api/diseases/saved", headers=headers_a).get_json()["diseases"] == []
+
+    # Clicking Save Disease promotes diagnosis to Saved Diseases
+    save_resp = client.post(
+        "/api/diseases/saved",
+        headers=headers_a,
+        json={"diagnosis_id": hist.id},
+    )
+    assert save_resp.status_code in (200, 201)
+    saved_disease = save_resp.get_json()["disease"]
+    assert saved_disease["is_saved"] is True
+    assert saved_disease["causes"] == "Cool wet foliage."
+
+    assert len(client.get("/api/diseases/saved", headers=headers_a).get_json()["diseases"]) == 1
+    assert client.get(f"/api/diseases/saved/{hist.id}", headers=headers_a).status_code == 200
+
+    # Cross-user isolation
+    assert client.get("/api/diseases/saved", headers=headers_b).get_json()["diseases"] == []
+    assert client.get(f"/api/diseases/saved/{hist.id}", headers=headers_b).status_code == 404
+    assert client.delete(f"/api/diseases/saved/{hist.id}", headers=headers_b).status_code == 404
+
+    # Owner can remove saved disease
+    del_resp = client.delete(f"/api/diseases/saved/{hist.id}", headers=headers_a)
+    assert del_resp.status_code == 200
+    assert client.get("/api/diseases/saved", headers=headers_a).get_json()["diseases"] == []
+
+
+@pytest.mark.skipif(
+    os.environ.get("RUN_LIVE_SUPABASE_TESTS") != "1" or not os.environ.get("DATABASE_URL"),
+    reason="Requires live Supabase DATABASE_URL and RUN_LIVE_SUPABASE_TESTS=1",
+)
+def test_live_supabase_database_connection():
+    from sqlalchemy import create_engine, text
+
+    uri = build_database_uri()
+    engine = create_engine(uri, **build_engine_options(uri))
+    with engine.connect() as conn:
+        result = conn.execute(text("SELECT 1")).scalar()
+        assert result == 1
