@@ -1,144 +1,354 @@
 /**
  * Plant World (GreenGuard) — My Garden Collection Logic
- * Loads user greeting, renders saved plants from AI Identifier results alongside
- * the default collection, allows interactive care status toggling, and handles
- * newsletter subscription and logout.
+ * Loads authenticated user's saved plants (/api/garden) and saved diseases (/api/diseases/saved),
+ * supports care status updates, deletion, clickable detail navigation, newsletter, and logout.
  */
 
 (function () {
   'use strict';
 
-  const CURRENT_USER_KEY = 'plantWorld_currentUser';
-  const SAVED_PLANTS_KEY = 'plantWorld_savedPlants';
+  const apiConfig = window.PLANT_WORLD_API;
 
   const userGreeting = document.getElementById('userGreeting');
   const logoutBtn = document.getElementById('logoutBtn');
+  const gardenStatusBanner = document.getElementById('gardenStatusBanner');
   const plantGrid = document.getElementById('plantGrid');
+  const plantEmptyState = document.getElementById('plantEmptyState');
   const collectionCountText = document.getElementById('collectionCountText');
+
+  const diseaseGrid = document.getElementById('diseaseGrid');
+  const diseaseEmptyState = document.getElementById('diseaseEmptyState');
+  const diseaseCountText = document.getElementById('diseaseCountText');
+
   const newsletterForm = document.getElementById('newsletterForm');
   const newsletterEmail = document.getElementById('newsletterEmail');
   const newsletterFeedback = document.getElementById('newsletterFeedback');
 
-  function readStorage(key, fallback) {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch (_) {
-      return fallback;
+  function showBanner(type, message) {
+    if (!gardenStatusBanner) return;
+    if (!message) {
+      gardenStatusBanner.className = 'status-banner';
+      gardenStatusBanner.textContent = '';
+      return;
+    }
+    gardenStatusBanner.className = 'status-banner is-visible status-banner--' + type;
+    gardenStatusBanner.textContent = message;
+  }
+
+  function updateCounts() {
+    if (plantGrid && collectionCountText) {
+      const pCount = plantGrid.querySelectorAll('.plant-card').length;
+      collectionCountText.textContent =
+        pCount + (pCount === 1 ? ' plant in your collection' : ' plants in your collection');
+      if (plantEmptyState) plantEmptyState.hidden = pCount > 0;
+      plantGrid.hidden = pCount === 0;
+    }
+
+    if (diseaseGrid && diseaseCountText) {
+      const dCount = diseaseGrid.querySelectorAll('.plant-card').length;
+      diseaseCountText.textContent =
+        dCount + (dCount === 1 ? ' saved disease' : ' saved diseases');
+      if (diseaseEmptyState) diseaseEmptyState.hidden = dCount > 0;
+      diseaseGrid.hidden = dCount === 0;
     }
   }
 
-  // Personalize greeting from logged-in demo user if available
-  const currentUser = readStorage(CURRENT_USER_KEY, null);
-  if (userGreeting && currentUser && currentUser.name) {
-    userGreeting.textContent = 'Hi, ' + currentUser.name;
+  function formatAddedLabel(isoString) {
+    if (!isoString) return 'Added recently';
+    const d = new Date(isoString);
+    if (Number.isNaN(d.getTime())) return 'Added recently';
+    return 'Added ' + d.toLocaleDateString();
   }
 
-  // If signed in as admin, provide a quick link back to Admin Panel
-  if (currentUser && String(currentUser.role).toLowerCase() === 'admin' && logoutBtn && logoutBtn.parentNode) {
-    const adminLink = document.createElement('a');
-    adminLink.href = 'admin.html';
-    adminLink.className = 'btn-outline btn-logout';
-    adminLink.textContent = 'Admin';
-    logoutBtn.parentNode.insertBefore(adminLink, logoutBtn);
+  function buildPlantCard(plant) {
+    const card = document.createElement('article');
+    card.className = 'surface-card plant-card plant-card--clickable';
+    card.setAttribute('data-saved-id', String(plant.id));
+    card.setAttribute('tabindex', '0');
+
+    const media = document.createElement('div');
+    media.className = 'plant-card__media';
+
+    const img = document.createElement('img');
+    img.className = 'plant-card__img';
+    img.src = plant.image_url || 'assets/dumb-cane.jpg';
+    img.alt = plant.common_name || 'Saved plant';
+    media.appendChild(img);
+
+    const body = document.createElement('div');
+    body.className = 'plant-card__body';
+
+    const title = document.createElement('h2');
+    title.className = 'plant-card__name';
+    title.textContent = plant.common_name || 'Plant';
+
+    const meta = document.createElement('p');
+    meta.className = 'plant-card__meta';
+    meta.textContent = plant.scientific_name
+      ? plant.scientific_name + ' · ' + formatAddedLabel(plant.created_at)
+      : formatAddedLabel(plant.created_at);
+
+    const actions = document.createElement('div');
+    actions.className = 'garden-card__actions';
+
+    const status = plant.care_status || 'Healthy';
+    const isDue = status !== 'Healthy';
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = isDue
+      ? 'care-status-pill care-status-pill--due'
+      : 'care-status-pill care-status-pill--healthy';
+    pill.setAttribute('data-status-toggle', '');
+    pill.textContent = status;
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'btn-outline garden-card__remove';
+    removeBtn.setAttribute('data-remove-saved', String(plant.id));
+    removeBtn.textContent = 'Remove';
+
+    actions.appendChild(pill);
+    actions.appendChild(removeBtn);
+
+    body.appendChild(title);
+    body.appendChild(meta);
+    body.appendChild(actions);
+    card.appendChild(media);
+    card.appendChild(body);
+    return card;
   }
 
-  // Logout button clears current session and returns to Sign In
+  function buildDiseaseCard(disease) {
+    const card = document.createElement('article');
+    card.className = 'surface-card plant-card plant-card--clickable';
+    card.setAttribute('data-disease-id', String(disease.id));
+    card.setAttribute('tabindex', '0');
+
+    const media = document.createElement('div');
+    media.className = 'plant-card__media';
+
+    const img = document.createElement('img');
+    img.className = 'plant-card__img';
+    img.src = disease.image_url || 'assets/monstera-deliciosa.jpg';
+    img.alt = disease.disease_name || 'Saved disease diagnosis';
+    media.appendChild(img);
+
+    const body = document.createElement('div');
+    body.className = 'plant-card__body';
+
+    const title = document.createElement('h2');
+    title.className = 'plant-card__name';
+    title.textContent = disease.disease_name || 'Disease Diagnosis';
+
+    const meta = document.createElement('p');
+    meta.className = 'plant-card__meta';
+    const metaParts = [];
+    if (disease.crop_name) metaParts.push(disease.crop_name);
+    if (typeof disease.confidence === 'number') metaParts.push(disease.confidence + '% match');
+    metaParts.push(formatAddedLabel(disease.saved_at || disease.diagnosed_at));
+    meta.textContent = metaParts.join(' · ');
+
+    const actions = document.createElement('div');
+    actions.className = 'garden-card__actions';
+
+    const risk = (disease.risk_level || 'moderate').toLowerCase();
+    const pill = document.createElement('span');
+    pill.className =
+      risk === 'healthy' || risk === 'low'
+        ? 'care-status-pill care-status-pill--healthy'
+        : 'care-status-pill care-status-pill--due';
+    pill.textContent = (disease.risk_level || disease.crop_health || 'detected').toUpperCase();
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'btn-outline garden-card__remove';
+    removeBtn.setAttribute('data-remove-disease', String(disease.id));
+    removeBtn.textContent = 'Remove';
+
+    actions.appendChild(pill);
+    actions.appendChild(removeBtn);
+
+    body.appendChild(title);
+    body.appendChild(meta);
+    body.appendChild(actions);
+    card.appendChild(media);
+    card.appendChild(body);
+    return card;
+  }
+
+  async function loadGardenAndDiseases() {
+    const currentUser = apiConfig ? apiConfig.getCurrentUser() : null;
+    if (userGreeting) {
+      userGreeting.textContent =
+        currentUser && currentUser.name ? 'Hi, ' + currentUser.name : 'Guest';
+    }
+
+    if (!(apiConfig && apiConfig.getToken())) {
+      updateCounts();
+      showBanner('error', 'Please sign in to view your saved plants and disease records.');
+      return;
+    }
+
+    showBanner('success', 'Loading your garden...');
+    try {
+      const [gardenRes, diseaseRes] = await Promise.all([
+        apiConfig.authFetch('/api/garden'),
+        apiConfig.authFetch('/api/diseases/saved')
+      ]);
+
+      if (gardenRes.status === 401 || diseaseRes.status === 401) {
+        apiConfig.clearSession();
+        window.location.href = 'signin.html';
+        return;
+      }
+
+      if (!gardenRes.ok || !diseaseRes.ok) {
+        throw new Error('Could not load your garden collection.');
+      }
+
+      const gardenData = await gardenRes.json();
+      const diseaseData = await diseaseRes.json();
+
+      if (plantGrid) {
+        plantGrid.innerHTML = '';
+        (gardenData.plants || []).forEach(function (plant) {
+          plantGrid.appendChild(buildPlantCard(plant));
+        });
+      }
+
+      if (diseaseGrid) {
+        diseaseGrid.innerHTML = '';
+        (diseaseData.diseases || []).forEach(function (disease) {
+          diseaseGrid.appendChild(buildDiseaseCard(disease));
+        });
+      }
+
+      showBanner('', '');
+      updateCounts();
+    } catch (err) {
+      updateCounts();
+      showBanner('error', (err && err.message) || 'Failed to load your garden from server.');
+    }
+  }
+
   if (logoutBtn) {
-    logoutBtn.addEventListener('click', function () {
-      localStorage.removeItem(CURRENT_USER_KEY);
+    logoutBtn.addEventListener('click', async function () {
+      try {
+        if (apiConfig) {
+          await apiConfig.authFetch('/api/auth/logout', { method: 'POST' });
+        }
+      } catch (_) {
+        // Ignore network errors during logout
+      }
+      if (apiConfig) {
+        apiConfig.clearSession();
+      }
       window.location.href = 'signin.html';
     });
   }
 
-  // Append any plants saved from results.html (avoiding duplicates of starter cards)
-  const savedPlants = readStorage(SAVED_PLANTS_KEY, []);
-  if (plantGrid && savedPlants.length > 0) {
-    const existingNames = new Set(
-      Array.from(plantGrid.querySelectorAll('.plant-card__name')).map(function (el) {
-        return el.textContent.trim().toLowerCase();
-      })
-    );
-
-    savedPlants.forEach(function (plant) {
-      if (!plant || !plant.name) return;
-      if (existingNames.has(plant.name.trim().toLowerCase())) return;
-      existingNames.add(plant.name.trim().toLowerCase());
-
-      const card = document.createElement('article');
-      card.className = 'surface-card plant-card';
-
-      const media = document.createElement('div');
-      media.className = 'plant-card__media';
-
-      const img = document.createElement('img');
-      img.className = 'plant-card__img';
-      img.src = plant.image || 'assets/dumb-cane.jpg';
-      img.alt = plant.name;
-      media.appendChild(img);
-
-      const body = document.createElement('div');
-      body.className = 'plant-card__body';
-
-      const title = document.createElement('h2');
-      title.className = 'plant-card__name';
-      title.textContent = plant.name;
-
-      const meta = document.createElement('p');
-      meta.className = 'plant-card__meta';
-      meta.textContent = 'Added today';
-
-      const pill = document.createElement('button');
-      pill.type = 'button';
-      pill.className = 'care-status-pill care-status-pill--healthy';
-      pill.setAttribute('data-status-toggle', '');
-      pill.textContent = 'Healthy';
-
-      body.appendChild(title);
-      body.appendChild(meta);
-      body.appendChild(pill);
-      card.appendChild(media);
-      card.appendChild(body);
-      plantGrid.appendChild(card);
-    });
-  }
-
-  // Update collection count pill
-  if (plantGrid && collectionCountText) {
-    const count = plantGrid.querySelectorAll('.plant-card').length;
-    collectionCountText.textContent =
-      count + (count === 1 ? ' plant in your collection' : ' plants in your collection');
-  }
-
-  // Interactive care status badge cycle (click to mark Healthy / Water due today)
   if (plantGrid) {
-    plantGrid.addEventListener('click', function (event) {
-      const btn = event.target.closest('[data-status-toggle]');
-      if (!btn) return;
-
-      if (!btn.dataset.originalLabel) {
-        btn.dataset.originalLabel = btn.textContent.trim();
-        btn.dataset.originalClass = btn.className;
+    plantGrid.addEventListener('click', async function (event) {
+      const removeBtn = event.target.closest('[data-remove-saved]');
+      if (removeBtn) {
+        event.stopPropagation();
+        const savedId = removeBtn.getAttribute('data-remove-saved');
+        const card = removeBtn.closest('.plant-card');
+        removeBtn.disabled = true;
+        try {
+          const res = await apiConfig.authFetch('/api/garden/' + savedId, { method: 'DELETE' });
+          if (res.ok && card) {
+            card.remove();
+            updateCounts();
+          } else {
+            removeBtn.disabled = false;
+          }
+        } catch (_) {
+          removeBtn.disabled = false;
+        }
+        return;
       }
 
-      if (btn.textContent.trim() === 'Healthy') {
-        if (btn.dataset.originalLabel !== 'Healthy') {
-          btn.textContent = btn.dataset.originalLabel;
-          btn.className = btn.dataset.originalClass;
-        } else {
-          btn.textContent = 'Water due today';
-          btn.className = 'care-status-pill care-status-pill--due';
+      const statusBtn = event.target.closest('[data-status-toggle]');
+      if (statusBtn) {
+        event.stopPropagation();
+        const card = statusBtn.closest('.plant-card');
+        const savedId = card && card.getAttribute('data-saved-id');
+        const nextStatus =
+          statusBtn.textContent.trim() === 'Healthy' ? 'Water due today' : 'Healthy';
+
+        statusBtn.textContent = nextStatus;
+        statusBtn.className =
+          nextStatus === 'Healthy'
+            ? 'care-status-pill care-status-pill--healthy'
+            : 'care-status-pill care-status-pill--due';
+
+        if (savedId && apiConfig) {
+          apiConfig
+            .authFetch('/api/garden/' + savedId, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ care_status: nextStatus })
+            })
+            .catch(function () {
+              // Keep optimistic status
+            });
         }
-      } else {
-        btn.textContent = 'Healthy';
-        btn.className = 'care-status-pill care-status-pill--healthy';
+        return;
+      }
+
+      const card = event.target.closest('[data-saved-id]');
+      if (card) {
+        window.location.href =
+          'plant-details.html?id=' + encodeURIComponent(card.getAttribute('data-saved-id'));
+      }
+    });
+
+    plantGrid.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') {
+        const card = event.target.closest('[data-saved-id]');
+        if (card && event.target === card) {
+          window.location.href =
+            'plant-details.html?id=' + encodeURIComponent(card.getAttribute('data-saved-id'));
+        }
       }
     });
   }
 
-  // Newsletter form validation & confirmation
+  if (diseaseGrid) {
+    diseaseGrid.addEventListener('click', async function (event) {
+      const removeBtn = event.target.closest('[data-remove-disease]');
+      if (removeBtn) {
+        event.stopPropagation();
+        const diagId = removeBtn.getAttribute('data-remove-disease');
+        const card = removeBtn.closest('.plant-card');
+        removeBtn.disabled = true;
+        try {
+          const res = await apiConfig.authFetch('/api/diseases/saved/' + diagId, {
+            method: 'DELETE'
+          });
+          if (res.ok && card) {
+            card.remove();
+            updateCounts();
+          } else {
+            removeBtn.disabled = false;
+          }
+        } catch (_) {
+          removeBtn.disabled = false;
+        }
+        return;
+      }
+
+      const card = event.target.closest('[data-disease-id]');
+      if (card) {
+        window.location.href =
+          'disease-details.html?id=' + encodeURIComponent(card.getAttribute('data-disease-id'));
+      }
+    });
+  }
+
   if (newsletterForm && newsletterEmail && newsletterFeedback) {
-    newsletterForm.addEventListener('submit', function (event) {
+    newsletterForm.addEventListener('submit', async function (event) {
       event.preventDefault();
       const email = newsletterEmail.value.trim();
       const pattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -149,8 +359,28 @@
         return;
       }
 
+      const currentUser = apiConfig ? apiConfig.getCurrentUser() : null;
+      try {
+        if (apiConfig) {
+          await apiConfig.authFetch('/api/contact', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: (currentUser && currentUser.name) || 'Garden Subscriber',
+              email: email,
+              topic: 'Newsletter',
+              message: 'Subscribed to Plant World garden updates.'
+            })
+          });
+        }
+      } catch (_) {
+        // Confirm subscription gracefully
+      }
+
       newsletterFeedback.textContent = 'Subscribed ' + email + ' to Plant World updates!';
       newsletterForm.reset();
     });
   }
+
+  loadGardenAndDiseases();
 })();
