@@ -49,6 +49,7 @@ try:
         build_database_uri,
         build_engine_options,
         check_database_connection,
+        ensure_schema_columns,
         register_db_error_handlers,
     )
     from backend.modules import DiseaseDiagnosis, Reminder, SavedPlant, ScannedPlant, User, db
@@ -65,6 +66,7 @@ except ImportError:
         build_database_uri,
         build_engine_options,
         check_database_connection,
+        ensure_schema_columns,
         register_db_error_handlers,
     )
     from modules import DiseaseDiagnosis, Reminder, SavedPlant, ScannedPlant, User, db
@@ -152,10 +154,11 @@ except ImportError:
 
 
 def _init_database_tables():
-    """Create database tables if missing when running under WSGI/Gunicorn."""
+    """Create missing database tables and columns when running under WSGI/Gunicorn."""
     with app.app_context():
         try:
             db.create_all()
+            ensure_schema_columns(db)
         except Exception as exc:
             print(f"Warning: could not initialize database tables ({exc.__class__.__name__}).")
 
