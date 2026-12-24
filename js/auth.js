@@ -169,6 +169,22 @@
     return true;
   }
 
+  function validatePhoneField(phoneInput, phoneError) {
+    if (!phoneInput) return true;
+    const value = phoneInput.value.trim();
+    if (!value) {
+      setFieldError(phoneInput, phoneError, 'Please enter your phone number.');
+      return false;
+    }
+    const digits = value.replace(/[\s\-().+]/g, '');
+    if (!/^\d{10,15}$/.test(digits)) {
+      setFieldError(phoneInput, phoneError, 'Please enter a valid phone number (10-15 digits).');
+      return false;
+    }
+    setFieldError(phoneInput, phoneError, '');
+    return true;
+  }
+
   function validateRoleField(roleSelect, roleError) {
     if (!roleSelect.value) {
       setFieldError(roleSelect, roleError, 'Please select a role.');
@@ -206,12 +222,14 @@
 
     const fullNameInput = document.getElementById('fullName');
     const emailInput = document.getElementById('email');
+    const phoneInput = document.getElementById('phone');
     const passwordInput = document.getElementById('password');
     const confirmPasswordInput = document.getElementById('confirmPassword');
     const roleSelect = document.getElementById('role');
 
     const fullNameError = document.getElementById('fullNameError');
     const emailError = document.getElementById('emailError');
+    const phoneError = document.getElementById('phoneError');
     const passwordError = document.getElementById('passwordError');
     const confirmPasswordError = document.getElementById('confirmPasswordError');
     const roleError = document.getElementById('roleError');
@@ -257,6 +275,11 @@
     emailInput.addEventListener('input', function () {
       if (emailInput.classList.contains('is-invalid')) validateEmailField(emailInput, emailError);
     });
+    if (phoneInput) {
+      phoneInput.addEventListener('input', function () {
+        if (phoneInput.classList.contains('is-invalid')) validatePhoneField(phoneInput, phoneError);
+      });
+    }
     passwordInput.addEventListener('input', function () {
       if (passwordInput.classList.contains('is-invalid')) validatePassword();
       if (confirmPasswordInput && confirmPasswordInput.classList.contains('is-invalid')) {
@@ -284,6 +307,7 @@
       const valid =
         validateName() &
         validateEmailField(emailInput, emailError) &
+        validatePhoneField(phoneInput, phoneError) &
         validatePassword() &
         validateConfirmPasswordField(passwordInput, confirmPasswordInput, confirmPasswordError) &
         validateRoleField(roleSelect, roleError);
@@ -301,6 +325,7 @@
           body: JSON.stringify({
             name: fullNameInput.value.trim(),
             email: emailInput.value.trim().toLowerCase(),
+            phone: phoneInput ? phoneInput.value.trim() : '',
             password: passwordInput.value,
             role: roleSelect.value
           })
@@ -366,6 +391,11 @@
     emailInput.addEventListener('input', function () {
       if (emailInput.classList.contains('is-invalid')) validateEmailField(emailInput, emailError);
     });
+    if (phoneInput) {
+      phoneInput.addEventListener('input', function () {
+        if (phoneInput.classList.contains('is-invalid')) validatePhoneField(phoneInput, phoneError);
+      });
+    }
     passwordInput.addEventListener('input', function () {
       if (passwordInput.classList.contains('is-invalid')) validatePassword();
     });

@@ -77,13 +77,24 @@
               <span id="fullNameError" class="field-error"></span>
             </div>
 
-            <div class="form-group">
-              <label for="email" class="form-label">Email</label>
-              <div class="input-wrapper">
-                <input type="email" id="email" name="email" class="form-control" placeholder="you@example.com"
-                  autocomplete="email" required />
+            <div class="auth-form__row">
+              <div class="form-group">
+                <label for="email" class="form-label">Email</label>
+                <div class="input-wrapper">
+                  <input type="email" id="email" name="email" class="form-control" placeholder="you@example.com"
+                    autocomplete="email" required />
+                </div>
+                <span id="emailError" class="field-error"></span>
               </div>
-              <span id="emailError" class="field-error"></span>
+
+              <div class="form-group">
+                <label for="phone" class="form-label">Phone Number</label>
+                <div class="input-wrapper">
+                  <input type="tel" id="phone" name="phone" class="form-control" placeholder="+91 98765 43210"
+                    autocomplete="tel" required />
+                </div>
+                <span id="phoneError" class="field-error"></span>
+              </div>
             </div>
 
             <div class="auth-form__row">
