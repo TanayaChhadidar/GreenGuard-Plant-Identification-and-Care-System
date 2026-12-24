@@ -34,6 +34,7 @@
 
         <nav class="admin-nav">
           <a href="admin.html" class="admin-nav__item is-active" aria-current="page">
+          <a href="#dashboard" class="admin-nav__item is-active" aria-current="page" data-admin-view="dashboard">
             <svg
               width="16"
               height="16"
@@ -53,6 +54,7 @@
             <span>Dashboard</span>
           </a>
           <a href="garden.html" class="admin-nav__item">
+          <a href="#garden" class="admin-nav__item" data-admin-view="garden">
             <svg
               width="16"
               height="16"
@@ -70,6 +72,7 @@
             <span>My Garden</span>
           </a>
           <a href="identifier.html" class="admin-nav__item">
+          <a href="#identifier" class="admin-nav__item" data-admin-view="identifier">
             <svg
               width="16"
               height="16"
@@ -87,6 +90,9 @@
             <span>AI Identifier</span>
           </a>
           <a href="disease.html" class="admin-nav__item">
+            <span>Plant Identifier</span>
+          </a>
+          <a href="#disease" class="admin-nav__item" data-admin-view="disease">
             <svg
               width="16"
               height="16"
@@ -104,6 +110,7 @@
             <span>Disease Detection</span>
           </a>
           <a href="reminders.html" class="admin-nav__item">
+          <a href="#reminders" class="admin-nav__item" data-admin-view="reminders">
             <svg
               width="16"
               height="16"
@@ -250,6 +257,361 @@
         <div class="activity-card__footer" id="tableFooterNote">
           Showing 3 login records
         </div>
+    <!-- Main Admin Content -->
+    <main class="admin-main">
+      <!-- 1. Dashboard View -->
+      <section id="view-dashboard" class="admin-view" data-view="dashboard">
+        <header class="admin-header">
+          <p class="admin-header__eyebrow">ADMIN PANEL / DASHBOARD</p>
+          <h1 class="admin-header__title" id="adminWelcomeTitle">Welcome, Tanaya Avinash Chhaddiar</h1>
+          <p class="admin-header__subtitle">
+            Review recent sign-ins and see who accessed Plant World.
+          </p>
+        </header>
+
+        <!-- KPI Cards Row -->
+        <section class="kpi-grid" aria-label="Login summary metrics">
+          <article class="kpi-card kpi-card--highlight">
+            <div class="kpi-card__top">
+              <span class="kpi-card__label">Login records</span>
+              <svg
+                class="kpi-card__icon"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+            </div>
+            <p class="kpi-card__value" id="totalRecordsValue">3</p>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-card__top">
+              <span class="kpi-card__label">Unique users</span>
+              <svg
+                class="kpi-card__icon"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </div>
+            <p class="kpi-card__value" id="uniqueUsersValue">2</p>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-card__top">
+              <span class="kpi-card__label">Admin logins</span>
+              <svg
+                class="kpi-card__icon"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+            </div>
+            <p class="kpi-card__value" id="adminLoginsValue">2</p>
+          </article>
+        </section>
+
+        <!-- User Activity Table Card -->
+        <section class="surface-card activity-card" aria-label="User login activity">
+          <div class="activity-card__header">
+            <h2 class="activity-card__title">User Activity (Login Records)</h2>
+            <span class="records-pill" id="recordsPill">3 records</span>
+          </div>
+
+          <div class="activity-table-wrap">
+            <table class="activity-table">
+              <thead>
+                <tr>
+                  <th scope="col">User ID</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">Login Time</th>
+                </tr>
+              </thead>
+              <tbody id="activityTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="activity-card__footer" id="tableFooterNote">
+            Showing 3 login records
+          </div>
+        </section>
+      </section>
+
+      <!-- 2. My Garden Backend View -->
+      <section id="view-garden" class="admin-view" data-view="garden" hidden>
+        <header class="admin-header admin-header__row">
+          <div>
+            <p class="admin-header__eyebrow">ADMIN PANEL / MY GARDEN</p>
+            <h1 class="admin-header__title">Garden Collection Records</h1>
+            <p class="admin-header__subtitle">
+              Saved plant records from the Flask database (<code>/plants</code>) and local collection storage.
+            </p>
+          </div>
+          <button type="button" class="admin-action-btn" id="refreshGardenBtn">Refresh Backend</button>
+        </header>
+
+        <section class="kpi-grid" aria-label="Garden backend metrics">
+          <article class="kpi-card kpi-card--highlight">
+            <div class="kpi-card__top">
+              <span class="kpi-card__label">Saved plants</span>
+            </div>
+            <p class="kpi-card__value" id="gardenTotalValue">0</p>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-card__top">
+              <span class="kpi-card__label">Unique families</span>
+            </div>
+            <p class="kpi-card__value" id="gardenFamiliesValue">0</p>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-card__top">
+              <span class="kpi-card__label">Avg. confidence</span>
+            </div>
+            <p class="kpi-card__value" id="gardenAvgConfValue">—</p>
+          </article>
+        </section>
+
+        <section class="surface-card activity-card" aria-label="Saved plants backend table">
+          <div class="activity-card__header">
+            <h2 class="activity-card__title">ScannedPlant Database Records</h2>
+            <div class="activity-card__actions">
+              <span class="status-pill status-pill--local" id="gardenSourceBadge">Checking...</span>
+              <span class="records-pill" id="gardenRecordsPill">0 records</span>
+            </div>
+          </div>
+
+          <div class="activity-table-wrap">
+            <table class="activity-table">
+              <thead>
+                <tr>
+                  <th scope="col">ID</th>
+                  <th scope="col">Common Name</th>
+                  <th scope="col">Scientific Name</th>
+                  <th scope="col">Family</th>
+                  <th scope="col">Confidence</th>
+                  <th scope="col">Source</th>
+                </tr>
+              </thead>
+              <tbody id="gardenTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="activity-card__footer" id="gardenFooterNote">
+            Endpoint: GET /plants
+          </div>
+        </section>
+      </section>
+
+      <!-- 3. Plant Identifier Backend View -->
+      <section id="view-identifier" class="admin-view" data-view="identifier" hidden>
+        <header class="admin-header admin-header__row">
+          <div>
+            <p class="admin-header__eyebrow">ADMIN PANEL / PLANT IDENTIFIER</p>
+            <h1 class="admin-header__title">Plant Identification Engine</h1>
+            <p class="admin-header__subtitle">
+              Monitor the Pl@ntNet identification endpoint (<code>POST /identify</code>), backend health, and latest scan matches.
+            </p>
+          </div>
+          <button type="button" class="admin-action-btn" id="refreshIdentifierBtn">Check Health</button>
+        </header>
+
+        <section class="kpi-grid" aria-label="Identifier backend metrics">
+          <article class="kpi-card kpi-card--highlight">
+            <div class="kpi-card__top">
+              <span class="kpi-card__label">Backend API</span>
+            </div>
+            <p class="kpi-card__value kpi-card__value--sm" id="identifierHealthValue">Checking...</p>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-card__top">
+              <span class="kpi-card__label">Latest scan matches</span>
+            </div>
+            <p class="kpi-card__value" id="identifierMatchesValue">0</p>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-card__top">
+              <span class="kpi-card__label">Top match score</span>
+            </div>
+            <p class="kpi-card__value" id="identifierTopScoreValue">—</p>
+          </article>
+        </section>
+
+        <section class="surface-card activity-card" aria-label="Latest identification results">
+          <div class="activity-card__header">
+            <h2 class="activity-card__title">Latest Identification Matches &amp; Endpoint Info</h2>
+            <span class="records-pill" id="identifierEndpointPill">POST /identify</span>
+          </div>
+
+          <div class="activity-table-wrap">
+            <table class="activity-table">
+              <thead>
+                <tr>
+                  <th scope="col">Rank</th>
+                  <th scope="col">Common Name</th>
+                  <th scope="col">Scientific Name</th>
+                  <th scope="col">Family</th>
+                  <th scope="col">Confidence</th>
+                </tr>
+              </thead>
+              <tbody id="identifierTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="activity-card__footer" id="identifierFooterNote">
+            Provider: Pl@ntNet v2 API · Max upload: 16 MB · Formats: JPG, PNG, WEBP
+          </div>
+        </section>
+      </section>
+
+      <!-- 4. Disease Detection Backend View -->
+      <section id="view-disease" class="admin-view" data-view="disease" hidden>
+        <header class="admin-header admin-header__row">
+          <div>
+            <p class="admin-header__eyebrow">ADMIN PANEL / DISEASE DETECTION</p>
+            <h1 class="admin-header__title">Disease Detection Engine</h1>
+            <p class="admin-header__subtitle">
+              Backend configuration and health status for Kindwise Crop.health diagnosis (<code>POST /detect_disease</code>).
+            </p>
+          </div>
+          <button type="button" class="admin-action-btn" id="refreshDiseaseBtn">Check Health</button>
+        </header>
+
+        <section class="kpi-grid" aria-label="Disease detection backend metrics">
+          <article class="kpi-card kpi-card--highlight">
+            <div class="kpi-card__top">
+              <span class="kpi-card__label">Diagnostic engine</span>
+            </div>
+            <p class="kpi-card__value kpi-card__value--sm" id="diseaseHealthValue">Checking...</p>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-card__top">
+              <span class="kpi-card__label">Provider</span>
+            </div>
+            <p class="kpi-card__value kpi-card__value--sm">Crop.health</p>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-card__top">
+              <span class="kpi-card__label">Endpoint</span>
+            </div>
+            <p class="kpi-card__value kpi-card__value--sm">POST /detect_disease</p>
+          </article>
+        </section>
+
+        <section class="surface-card activity-card" aria-label="Disease detection pipeline configuration">
+          <div class="activity-card__header">
+            <h2 class="activity-card__title">Backend Diagnostic Pipeline</h2>
+            <span class="records-pill">6 stages</span>
+          </div>
+
+          <div class="activity-table-wrap">
+            <table class="activity-table">
+              <thead>
+                <tr>
+                  <th scope="col">Stage</th>
+                  <th scope="col">Component</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Details</th>
+                </tr>
+              </thead>
+              <tbody id="diseaseTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="activity-card__footer" id="diseaseFooterNote">
+            Endpoint: POST /detect_disease · Provider: Kindwise Crop.health API v1
+          </div>
+        </section>
+      </section>
+
+      <!-- 5. Reminders Backend View -->
+      <section id="view-reminders" class="admin-view" data-view="reminders" hidden>
+        <header class="admin-header admin-header__row">
+          <div>
+            <p class="admin-header__eyebrow">ADMIN PANEL / REMINDERS</p>
+            <h1 class="admin-header__title">Care Reminders &amp; Dispatch</h1>
+            <p class="admin-header__subtitle">
+              Inspect scheduled plant care tasks and trigger backend email dispatch (<code>GET /send_reminders</code>).
+            </p>
+          </div>
+          <button type="button" class="admin-action-btn" id="triggerRemindersBtn">Run /send_reminders</button>
+        </header>
+
+        <section class="kpi-grid" aria-label="Reminders backend metrics">
+          <article class="kpi-card kpi-card--highlight">
+            <div class="kpi-card__top">
+              <span class="kpi-card__label">Total reminders</span>
+            </div>
+            <p class="kpi-card__value" id="remindersTotalValue">0</p>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-card__top">
+              <span class="kpi-card__label">Pending tasks</span>
+            </div>
+            <p class="kpi-card__value" id="remindersPendingValue">0</p>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-card__top">
+              <span class="kpi-card__label">Completed tasks</span>
+            </div>
+            <p class="kpi-card__value" id="remindersDoneValue">0</p>
+          </article>
+        </section>
+
+        <section class="surface-card activity-card" aria-label="Reminders backend table">
+          <div class="activity-card__header">
+            <h2 class="activity-card__title">Scheduled Care Reminders</h2>
+            <span class="records-pill" id="remindersPill">0 tasks</span>
+          </div>
+
+          <div class="activity-table-wrap">
+            <table class="activity-table">
+              <thead>
+                <tr>
+                  <th scope="col">ID</th>
+                  <th scope="col">Plant Name</th>
+                  <th scope="col">Care Type</th>
+                  <th scope="col">Due Date</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody id="remindersTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="activity-card__footer" id="remindersFooterNote">
+            Endpoint: GET /send_reminders · Storage: plantWorld_careReminders
+          </div>
+        </section>
       </section>
     </main>
   </div>
