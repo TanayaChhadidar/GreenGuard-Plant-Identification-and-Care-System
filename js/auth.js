@@ -348,20 +348,11 @@
 
     const emailInput = document.getElementById('email');
     const passwordInput = document.getElementById('password');
-    const confirmPasswordInput = document.getElementById('confirmPassword');
-    const roleSelect = document.getElementById('role');
 
     const emailError = document.getElementById('emailError');
     const passwordError = document.getElementById('passwordError');
-    const confirmPasswordError = document.getElementById('confirmPasswordError');
-    const roleError = document.getElementById('roleError');
 
     const resetPasswordToggle = initPasswordToggle(passwordInput, 'togglePasswordBtn', 'password');
-    const resetConfirmToggle = initPasswordToggle(
-      confirmPasswordInput,
-      'toggleConfirmPasswordBtn',
-      'confirm password'
-    );
 
     function validatePassword() {
       if (!passwordInput.value) {
@@ -377,33 +368,13 @@
     });
     passwordInput.addEventListener('input', function () {
       if (passwordInput.classList.contains('is-invalid')) validatePassword();
-      if (confirmPasswordInput && confirmPasswordInput.classList.contains('is-invalid')) {
-        validateConfirmPasswordField(passwordInput, confirmPasswordInput, confirmPasswordError);
-      }
     });
-    if (confirmPasswordInput) {
-      confirmPasswordInput.addEventListener('input', function () {
-        if (confirmPasswordInput.classList.contains('is-invalid')) {
-          validateConfirmPasswordField(passwordInput, confirmPasswordInput, confirmPasswordError);
-        }
-      });
-    }
-    roleSelect.addEventListener('change', function () {
-      syncSelectState(roleSelect);
-      validateRoleField(roleSelect, roleError);
-    });
-
-    syncSelectState(roleSelect);
 
     signinForm.addEventListener('submit', async function (event) {
       event.preventDefault();
       clearBanner();
 
-      const valid =
-        validateEmailField(emailInput, emailError) &
-        validatePassword() &
-        validateConfirmPasswordField(passwordInput, confirmPasswordInput, confirmPasswordError) &
-        validateRoleField(roleSelect, roleError);
+      const valid = validateEmailField(emailInput, emailError) & validatePassword();
 
       if (!valid) return;
 
@@ -412,8 +383,6 @@
 
       const email = emailInput.value.trim().toLowerCase();
       const password = passwordInput.value;
-      const role = roleSelect.value;
-      const roleLabel = roleSelect.options[roleSelect.selectedIndex].text;
 
       try {
         const response = await fetch(API_BASE_URL + '/api/auth/login', {
@@ -422,8 +391,7 @@
           credentials: 'include',
           body: JSON.stringify({
             email: email,
-            password: password,
-            role: role
+            password: password
           })
         });
 
@@ -434,24 +402,19 @@
         if (!response.ok) {
           if (response.status === 401) {
             setFieldError(passwordInput, passwordError, 'Invalid email or password.');
-          } else if (response.status === 403) {
-            setFieldError(roleSelect, roleError, 'Selected role does not match your account.');
           }
           showBanner('error', data.error || 'Sign in failed. Please check your credentials.');
           return;
         }
 
         if (resetPasswordToggle) resetPasswordToggle();
-        if (resetConfirmToggle) resetConfirmToggle();
 
         completeAuthSession(
           data.user,
           data.token,
           'Welcome back, ' +
             data.user.name +
-            '! Signed in as ' +
-            roleLabel +
-            '. Opening ' +
+            '! Opening ' +
             (data.user.role === 'admin' ? 'admin dashboard...' : 'your garden...')
         );
       } catch (_) {
