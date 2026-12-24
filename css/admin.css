@@ -291,6 +291,89 @@
   color: #71581c;
 }
 
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.status-pill--online,
+.status-pill--done {
+  background-color: #e4efe1;
+  color: #215933;
+}
+
+.status-pill--offline {
+  background-color: #f6e4e2;
+  color: #8b2e26;
+}
+
+.status-pill--pending {
+  background-color: #f3ecd4;
+  color: #71581c;
+}
+
+.status-pill--local {
+  background-color: #e7edf3;
+  color: #3d566d;
+}
+
+.admin-view[hidden] {
+  display: none;
+}
+
+.admin-header__row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.admin-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  color: var(--green-deep);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.admin-action-btn:hover {
+  background-color: #e9efe2;
+  border-color: #c8d8bc;
+}
+
+.admin-action-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.kpi-card__value--sm {
+  font-size: 1.45rem;
+}
+
+.activity-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.activity-table__empty {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 24px 22px;
+}
+
 .activity-card__footer {
   padding: 12px 22px;
   border-top: 1px solid var(--border-subtle);
