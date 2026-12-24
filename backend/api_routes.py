@@ -285,6 +285,27 @@ def login_user_route():
     }), 200
 
 
+@api_bp.route("/auth/forgot-password", methods=["POST"])
+def forgot_password_route():
+    """Reset a user's password given their registered email and a new password."""
+    payload = request.get_json(silent=True) or {}
+    email = str(payload.get("email") or "").strip().lower()
+    new_password = str(payload.get("new_password") or "")
+
+    if not email or not EMAIL_RE.match(email):
+        return jsonify({"error": "Please enter a valid email address."}), 400
+    if len(new_password) < 6:
+        return jsonify({"error": "New password must be at least 6 characters."}), 400
+
+    user = User.query.filter_by(email=email).first()
+    if user is None:
+        return jsonify({"error": "No account found with that email address."}), 404
+
+    user.password = hash_password(new_password)
+    db.session.commit()
+    return jsonify({"message": "Password updated successfully. You can now sign in."}), 200
+
+
 @api_bp.route("/auth/logout", methods=["POST"])
 def logout_user_route():
     logout_user()

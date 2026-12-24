@@ -202,6 +202,36 @@ def test_auth_register_duplicate_login_and_me(client):
     assert me_resp.get_json()["user"]["email"] == "tanaya@example.com"
 
 
+def test_auth_forgot_password_resets_and_allows_login(client):
+    _register_and_get_headers(
+        client, "Tanaya", "reset@example.com", password="oldpassword", role="user"
+    )
+
+    missing_resp = client.post(
+        "/api/auth/forgot-password",
+        json={"email": "unknown@example.com", "new_password": "newpassword123"},
+    )
+    assert missing_resp.status_code == 404
+
+    reset_resp = client.post(
+        "/api/auth/forgot-password",
+        json={"email": "reset@example.com", "new_password": "newpassword123"},
+    )
+    assert reset_resp.status_code == 200
+
+    old_login = client.post(
+        "/api/auth/login",
+        json={"email": "reset@example.com", "password": "oldpassword"},
+    )
+    assert old_login.status_code == 401
+
+    new_login = client.post(
+        "/api/auth/login",
+        json={"email": "reset@example.com", "password": "newpassword123"},
+    )
+    assert new_login.status_code == 200
+
+
 def test_identify_requires_image(client):
     response = client.post("/identify")
     assert response.status_code == 400
