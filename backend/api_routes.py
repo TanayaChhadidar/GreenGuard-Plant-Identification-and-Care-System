@@ -216,6 +216,7 @@ def register_user():
     payload = request.get_json(silent=True) or {}
     name = str(payload.get("name") or "").strip()
     email = str(payload.get("email") or "").strip().lower()
+    raw_phone = str(payload.get("phone") or "").strip()
     password = str(payload.get("password") or "")
     role = str(payload.get("role") or "user").strip().lower()
 
@@ -223,6 +224,11 @@ def register_user():
         return jsonify({"error": "Name must be at least 2 characters."}), 400
     if not email or not EMAIL_RE.match(email):
         return jsonify({"error": "Please enter a valid email address."}), 400
+    if raw_phone:
+        digits = re.sub(r"[\s\-().+]", "", raw_phone)
+        if not digits.isdigit() or not (10 <= len(digits) <= 15) or len(raw_phone) > 30:
+            return jsonify({"error": "Please enter a valid phone number (10-15 digits)."}), 400
+    phone = raw_phone or None
     if len(password) < 6:
         return jsonify({"error": "Password must be at least 6 characters."}), 400
     if role not in ALLOWED_ROLES:
@@ -234,6 +240,7 @@ def register_user():
     user = User(
         name=name,
         email=email,
+        phone=phone,
         password=hash_password(password),
         role=role,
         last_login_at=utcnow(),

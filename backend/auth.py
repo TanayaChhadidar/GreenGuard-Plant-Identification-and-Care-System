@@ -105,6 +105,7 @@ def serialize_user(user, profile_image_url=None):
         "id": user.id,
         "name": user.name,
         "email": user.email,
+        "phone": user.phone,
         "role": user.role,
         "profile_image_url": profile_image_url,
         "last_login_at": user.last_login_at.isoformat() if user.last_login_at else None,
