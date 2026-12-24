@@ -178,12 +178,16 @@
 
   async function loadGardenAndDiseases() {
     const currentUser = apiConfig ? apiConfig.getCurrentUser() : null;
+    const isLoggedIn = Boolean(apiConfig && apiConfig.getToken());
     if (userGreeting) {
       userGreeting.textContent =
-        currentUser && currentUser.name ? 'Hi, ' + currentUser.name : 'Guest';
+        isLoggedIn && currentUser && currentUser.name ? 'Hi, ' + currentUser.name : 'Guest';
+    }
+    if (logoutBtn) {
+      logoutBtn.textContent = isLoggedIn ? 'Logout' : 'Login';
     }
 
-    if (!(apiConfig && apiConfig.getToken())) {
+    if (!isLoggedIn) {
       updateCounts();
       showBanner('error', 'Please sign in to view your saved plants and disease records.');
       return;
@@ -233,6 +237,11 @@
 
   if (logoutBtn) {
     logoutBtn.addEventListener('click', async function () {
+      const isLoggedIn = Boolean(apiConfig && apiConfig.getToken());
+      if (!isLoggedIn) {
+        window.location.href = 'signin.html';
+        return;
+      }
       try {
         if (apiConfig) {
           await apiConfig.authFetch('/api/auth/logout', { method: 'POST' });

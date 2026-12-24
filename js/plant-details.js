@@ -48,10 +48,15 @@
   }
 
   function renderGreeting() {
-    if (!userGreeting || !apiConfig || !apiConfig.getCurrentUser) return;
-    const user = apiConfig.getCurrentUser();
-    if (user && user.name) {
-      userGreeting.textContent = 'Hi, ' + user.name;
+    if (!apiConfig) return;
+    const isLoggedIn = Boolean(apiConfig.getToken && apiConfig.getToken());
+    const user = apiConfig.getCurrentUser ? apiConfig.getCurrentUser() : null;
+    if (userGreeting) {
+      userGreeting.textContent =
+        isLoggedIn && user && user.name ? 'Hi, ' + user.name : 'Guest';
+    }
+    if (logoutBtn) {
+      logoutBtn.textContent = isLoggedIn ? 'Logout' : 'Login';
     }
   }
 
