@@ -391,11 +391,6 @@
     emailInput.addEventListener('input', function () {
       if (emailInput.classList.contains('is-invalid')) validateEmailField(emailInput, emailError);
     });
-    if (phoneInput) {
-      phoneInput.addEventListener('input', function () {
-        if (phoneInput.classList.contains('is-invalid')) validatePhoneField(phoneInput, phoneError);
-      });
-    }
     passwordInput.addEventListener('input', function () {
       if (passwordInput.classList.contains('is-invalid')) validatePassword();
     });
