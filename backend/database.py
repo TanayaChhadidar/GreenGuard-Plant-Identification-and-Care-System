@@ -3,8 +3,8 @@
 import os
 from urllib.parse import parse_qsl, quote, unquote, urlencode, urlparse, urlunparse
 
-from flask import jsonify
-from sqlalchemy import text
+from flask import current_app, jsonify
+from sqlalchemy import inspect, text
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
@@ -150,6 +150,59 @@ def check_database_connection(db):
         return False, dialect, str(exc.__class__.__name__)
 
 
+def ensure_schema_columns(db):
+    """Idempotently add missing columns to existing tables (PostgreSQL and SQLite)."""
+    inspector = inspect(db.engine)
+    existing_tables = set(inspector.get_table_names())
+    dialect = db.engine.dialect.name
+    ts_type = "TIMESTAMPTZ" if dialect == "postgresql" else "DATETIME"
+    bool_type = "BOOLEAN NOT NULL DEFAULT FALSE" if dialect == "postgresql" else "BOOLEAN NOT NULL DEFAULT 0"
+
+    column_upgrades = {
+        "users": [
+            ("phone", "VARCHAR(30)"),
+            ("role", "VARCHAR(30) NOT NULL DEFAULT 'user'"),
+            ("profile_image_path", "TEXT"),
+            ("last_login_at", ts_type),
+            (
+                "created_at",
+                f"{ts_type} NOT NULL DEFAULT CURRENT_TIMESTAMP",
+            ),
+            (
+                "updated_at",
+                f"{ts_type} NOT NULL DEFAULT CURRENT_TIMESTAMP",
+            ),
+        ],
+        "saved_plants": [
+            ("confidence", "DOUBLE PRECISION"),
+            ("identification_details", "TEXT"),
+        ],
+        "disease_diagnosis": [
+            ("causes", "TEXT"),
+            ("is_saved", bool_type),
+            ("saved_at", ts_type),
+        ],
+    }
+
+    added = []
+    for table_name, col_defs in column_upgrades.items():
+        if table_name not in existing_tables:
+            continue
+        existing_cols = {c["name"] for c in inspector.get_columns(table_name)}
+        for col_name, col_sql in col_defs:
+            if col_name in existing_cols:
+                continue
+            if_not_exists = "IF NOT EXISTS " if dialect == "postgresql" else ""
+            db.session.execute(
+                text(f"ALTER TABLE {table_name} ADD COLUMN {if_not_exists}{col_name} {col_sql}")
+            )
+            added.append(f"{table_name}.{col_name}")
+
+    if added:
+        db.session.commit()
+    return added
+
+
 def register_db_error_handlers(app, db):
     """Return clean JSON responses on database connection or query failures."""
 
@@ -161,6 +214,7 @@ def register_db_error_handlers(app, db):
         }), 503
 
     @app.errorhandler(SQLAlchemyError)
-    def handle_db_error(_exc):
+    def handle_db_error(exc):
         db.session.rollback()
+        current_app.logger.exception("Database query error: %s", exc)
         return jsonify({"error": "A database error occurred while processing the request."}), 500

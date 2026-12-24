@@ -19,6 +19,7 @@ class User(db.Model, UserMixin):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=False, index=True)
+    phone = db.Column(db.String(30))
     password = db.Column(db.String(255), nullable=False)
     role = db.Column(db.String(30), nullable=False, default="user", index=True)
     profile_image_path = db.Column(db.Text)
