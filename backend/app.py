@@ -1,13 +1,13 @@
 import base64
-from datetime import date
 import io
 import json
 import os
+from datetime import date
 
+import requests
 from flask import Flask, g, jsonify, request, send_from_directory
 from flask_cors import CORS
 from flask_login import LoginManager
-import requests
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENV_FILE = os.path.join(ROOT_DIR, ".env")
