@@ -22,4 +22,4 @@ services:
       - key: CROP_HEALTH_API_KEY
         sync: false
       - key: FRONTEND_ORIGINS
-        value: https://sonalfulkar05.github.io,https://greenguard-backend-pdi3.onrender.com
+        value: https://tanayachhadidar.github.io,https://sonalfulkar05.github.io,https://greenguard-backend-pdi3.onrender.com

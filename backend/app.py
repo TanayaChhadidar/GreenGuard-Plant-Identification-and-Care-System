@@ -99,6 +99,7 @@ def _get_crop_health_config():
 
 
 DEFAULT_FRONTEND_ORIGINS = (
+    "https://tanayachhadidar.github.io,"
     "https://sonalfulkar05.github.io,"
     "https://greenguard-backend-pdi3.onrender.com,"
     "http://127.0.0.1:5000,"
