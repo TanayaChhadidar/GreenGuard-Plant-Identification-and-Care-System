@@ -805,6 +805,40 @@ def test_saved_diseases_crud_and_isolation(client):
     assert client.get("/api/diseases/saved", headers=headers_a).get_json()["diseases"] == []
 
 
+def test_auth_register_with_phone_and_validation(client):
+    bad_resp = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Atharv",
+            "email": "atharv_bad@example.com",
+            "phone": "123",
+            "password": "password123",
+            "role": "user",
+        },
+    )
+    assert bad_resp.status_code == 400
+    assert "phone" in bad_resp.get_json()["error"].lower()
+
+    ok_resp = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Atharv",
+            "email": "atharv@example.com",
+            "phone": "+91 9876543210",
+            "password": "password123",
+            "role": "user",
+        },
+    )
+    assert ok_resp.status_code == 201
+    user = ok_resp.get_json()["user"]
+    assert user["phone"] == "+91 9876543210"
+    token = ok_resp.get_json()["token"]
+
+    me_resp = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert me_resp.status_code == 200
+    assert me_resp.get_json()["user"]["phone"] == "+91 9876543210"
+
+
 @pytest.mark.skipif(
     os.environ.get("RUN_LIVE_SUPABASE_TESTS") != "1" or not os.environ.get("DATABASE_URL"),
     reason="Requires live Supabase DATABASE_URL and RUN_LIVE_SUPABASE_TESTS=1",
