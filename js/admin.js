@@ -1,19 +1,14 @@
 /**
  * Plant World (GreenGuard) — Admin Dashboard Logic
- * Renders login activity records, computes KPI counts, personalizes admin
- * greeting when logged in, and handles Logout.
+ * Fetches real PostgreSQL records from /api/admin/overview, enforces admin-only access,
+ * displays registered users, scans, reminders, and diagnoses, and handles logout.
  */
 
 (function () {
   'use strict';
 
   const CURRENT_USER_KEY = 'plantWorld_currentUser';
-  const LOGIN_RECORDS_KEY = 'plantWorld_loginRecords';
-
-  const DEFAULT_RECORDS = [
-    { userId: 2, name: 'Tanaya Chhadidar', role: 'admin', loginTime: '2026-03-19 14:21:09' },
-    { userId: 3, name: 'Sonal Fulkar', role: 'admin', loginTime: '2026-03-19 14:19:42' }
-  ];
+  const apiConfig = window.PLANT_WORLD_API;
 
   const adminWelcomeTitle = document.getElementById('adminWelcomeTitle');
   const totalRecordsValue = document.getElementById('totalRecordsValue');
@@ -33,106 +28,153 @@
     }
   }
 
-  function formatTimestamp(isoOrText) {
-    if (!isoOrText) return '';
-    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(isoOrText)) {
-      return isoOrText;
-    }
-    const d = new Date(isoOrText);
-    if (Number.isNaN(d.getTime())) return String(isoOrText);
+  function formatTimestamp(isoText) {
+    if (!isoText) return '—';
+    const d = new Date(isoText);
+    if (Number.isNaN(d.getTime())) return String(isoText);
     const yyyy = d.getFullYear();
     const mm = String(d.getMonth() + 1).padStart(2, '0');
     const dd = String(d.getDate()).padStart(2, '0');
     const hh = String(d.getHours()).padStart(2, '0');
     const min = String(d.getMinutes()).padStart(2, '0');
-    const sec = String(d.getSeconds()).padStart(2, '0');
-    return yyyy + '-' + mm + '-' + dd + ' ' + hh + ':' + min + ':' + sec;
+    return yyyy + '-' + mm + '-' + dd + ' ' + hh + ':' + min;
   }
 
-  // Personalize welcome title if an admin is currently signed in
-  const currentUser = readStorage(CURRENT_USER_KEY, null);
-  if (
-    adminWelcomeTitle &&
-    currentUser &&
-    currentUser.name &&
-    String(currentUser.role).toLowerCase() === 'admin'
-  ) {
-    adminWelcomeTitle.textContent = 'Welcome, ' + currentUser.name;
-  }
-
-  // Merge any recent demo sign-ins recorded by signin.html with starter records
-  const storedRecords = readStorage(LOGIN_RECORDS_KEY, []);
-  const formattedStored = Array.isArray(storedRecords)
-    ? storedRecords.map(function (rec, idx) {
-        return {
-          userId: rec.userId || (4 + idx),
-          name: rec.name || 'Member',
-          role: String(rec.role || 'user').toLowerCase(),
-          loginTime: formatTimestamp(rec.loginTime)
-        };
-      })
-    : [];
-
-  const allRecords = formattedStored.concat(DEFAULT_RECORDS);
-
-  // Compute KPI metrics
-  const totalCount = allRecords.length;
-  const uniqueUsers = new Set(
-    allRecords.map(function (r) {
-      return String(r.name).trim().toLowerCase();
-    })
-  ).size;
-  const adminCount = allRecords.filter(function (r) {
-    return r.role === 'admin';
-  }).length;
-
-  if (totalRecordsValue) totalRecordsValue.textContent = String(totalCount);
-  if (uniqueUsersValue) uniqueUsersValue.textContent = String(uniqueUsers);
-  if (adminLoginsValue) adminLoginsValue.textContent = String(adminCount);
-
-  const countLabel = totalCount + (totalCount === 1 ? ' record' : ' records');
-  if (recordsPill) recordsPill.textContent = countLabel;
-  if (tableFooterNote) {
-    tableFooterNote.textContent = 'Showing ' + totalCount + ' login ' + (totalCount === 1 ? 'record' : 'records');
-  }
-
-  // Render rows cleanly via DOM APIs
-  if (activityTableBody) {
+  function renderEmptyRow(message) {
+    if (!activityTableBody) return;
     activityTableBody.innerHTML = '';
-    allRecords.forEach(function (record) {
-      const tr = document.createElement('tr');
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 4;
+    td.textContent = message;
+    td.style.textAlign = 'center';
+    td.style.padding = '20px';
+    tr.appendChild(td);
+    activityTableBody.appendChild(tr);
+  }
 
-      const idTd = document.createElement('td');
-      idTd.className = 'activity-table__id';
-      idTd.textContent = String(record.userId);
+  async function loadAdminOverview() {
+    const currentUser = readStorage(CURRENT_USER_KEY, null);
+    if (
+      adminWelcomeTitle &&
+      currentUser &&
+      currentUser.name &&
+      String(currentUser.role).toLowerCase() === 'admin'
+    ) {
+      adminWelcomeTitle.textContent = 'Welcome, ' + currentUser.name;
+    }
 
-      const nameTd = document.createElement('td');
-      nameTd.className = 'activity-table__name';
-      nameTd.textContent = record.name;
+    if (!(apiConfig && apiConfig.getToken())) {
+      renderEmptyRow('Please sign in with an Administrator account to load live records.');
+      if (recordsPill) recordsPill.textContent = 'Sign in required';
+      return;
+    }
 
-      const roleTd = document.createElement('td');
-      const rolePill = document.createElement('span');
-      const roleKey = record.role === 'admin' || record.role === 'botanist' ? record.role : 'user';
-      rolePill.className = 'role-pill role-pill--' + roleKey;
-      rolePill.textContent = record.role;
-      roleTd.appendChild(rolePill);
+    try {
+      const response = await apiConfig.authFetch('/api/admin/overview');
+      if (response.status === 401 || response.status === 403) {
+        renderEmptyRow('Administrator privileges required to view system records.');
+        if (recordsPill) recordsPill.textContent = 'Access denied';
+        return;
+      }
 
-      const timeTd = document.createElement('td');
-      timeTd.className = 'activity-table__time';
-      timeTd.textContent = record.loginTime;
+      if (!response.ok) {
+        throw new Error('Failed to load admin overview.');
+      }
 
-      tr.appendChild(idTd);
-      tr.appendChild(nameTd);
-      tr.appendChild(roleTd);
-      tr.appendChild(timeTd);
-      activityTableBody.appendChild(tr);
-    });
+      const data = await response.json();
+      const counts = data.counts || {};
+      const users = Array.isArray(data.users) ? data.users : [];
+
+      const totalActivity =
+        (counts.scanned_plants || 0) + (counts.diagnoses || 0) + (counts.reminders || 0);
+
+      if (totalRecordsValue) totalRecordsValue.textContent = String(totalActivity);
+      if (uniqueUsersValue) uniqueUsersValue.textContent = String(counts.users || users.length);
+      if (adminLoginsValue) adminLoginsValue.textContent = String(counts.admin_users || 0);
+
+      if (recordsPill) {
+        recordsPill.textContent =
+          (counts.users || users.length) +
+          ' users · ' +
+          (counts.scanned_plants || 0) +
+          ' scans · ' +
+          (counts.diagnoses || 0) +
+          ' diagnoses · ' +
+          (counts.reminders || 0) +
+          ' reminders';
+      }
+
+      if (tableFooterNote) {
+        tableFooterNote.textContent =
+          'Showing ' +
+          users.length +
+          ' registered user(s) from Supabase PostgreSQL (' +
+          (counts.saved_plants || 0) +
+          ' saved garden plants, ' +
+          (counts.contact_messages || 0) +
+          ' messages).';
+      }
+
+      if (!activityTableBody) return;
+      activityTableBody.innerHTML = '';
+
+      if (users.length === 0) {
+        renderEmptyRow('No registered users found.');
+        return;
+      }
+
+      users.forEach(function (user) {
+        const tr = document.createElement('tr');
+
+        const idTd = document.createElement('td');
+        idTd.className = 'activity-table__id';
+        idTd.textContent = String(user.id);
+
+        const nameTd = document.createElement('td');
+        nameTd.className = 'activity-table__name';
+        nameTd.textContent = user.name + ' (' + user.email + ')';
+
+        const roleTd = document.createElement('td');
+        const rolePill = document.createElement('span');
+        const roleKey =
+          user.role === 'admin' || user.role === 'botanist' ? user.role : 'user';
+        rolePill.className = 'role-pill role-pill--' + roleKey;
+        rolePill.textContent = user.role;
+        roleTd.appendChild(rolePill);
+
+        const timeTd = document.createElement('td');
+        timeTd.className = 'activity-table__time';
+        timeTd.textContent = formatTimestamp(user.last_login_at || user.created_at);
+
+        tr.appendChild(idTd);
+        tr.appendChild(nameTd);
+        tr.appendChild(roleTd);
+        tr.appendChild(timeTd);
+        activityTableBody.appendChild(tr);
+      });
+    } catch (_) {
+      renderEmptyRow('Could not reach the backend API to load admin records.');
+    }
   }
 
   if (adminLogoutBtn) {
-    adminLogoutBtn.addEventListener('click', function () {
-      localStorage.removeItem(CURRENT_USER_KEY);
+    adminLogoutBtn.addEventListener('click', async function () {
+      try {
+        if (apiConfig) {
+          await apiConfig.authFetch('/api/auth/logout', { method: 'POST' });
+        }
+      } catch (_) {
+        // Ignore network errors during logout
+      }
+      if (apiConfig) {
+        apiConfig.clearSession();
+      } else {
+        localStorage.removeItem(CURRENT_USER_KEY);
+      }
       window.location.href = 'signin.html';
     });
   }
+
+  loadAdminOverview();
 })();

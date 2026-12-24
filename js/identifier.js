@@ -259,6 +259,41 @@
     });
   }
 
+  function convertPreviewToJpegBlob(imgEl) {
+    return new Promise(function (resolve) {
+      if (!imgEl || !imgEl.naturalWidth || !imgEl.naturalHeight) {
+        resolve(null);
+        return;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = imgEl.naturalWidth;
+      canvas.height = imgEl.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(imgEl, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(
+        function (jpegBlob) {
+          resolve(jpegBlob || null);
+        },
+        'image/jpeg',
+        0.92
+      );
+    });
+  }
+
+  async function ensurePlantNetCompatibleBlob(blob) {
+    if (!(blob instanceof Blob)) return blob;
+    const type = (blob.type || '').toLowerCase();
+    if (type === 'image/jpeg' || type === 'image/png') {
+      return blob;
+    }
+    const converted = await convertPreviewToJpegBlob(previewImage);
+    if (converted) {
+      currentFileName = (currentFileName || 'plant').replace(/\.[^.]+$/, '') + '.jpg';
+      return converted;
+    }
+    return blob;
+  }
+
   async function getImageBlobForUpload() {
     if (activeStream && cameraVideo && cameraVideo.readyState >= 2) {
       const blob = await captureFrameToBlob();
@@ -267,7 +302,7 @@
     }
 
     if (currentImageBlob instanceof Blob) {
-      return currentImageBlob;
+      return ensurePlantNetCompatibleBlob(currentImageBlob);
     }
 
     const imageSrc = previewImage ? previewImage.getAttribute('src') : 'assets/sunflower-preview.jpg';
@@ -276,7 +311,7 @@
       if (!res.ok) {
         throw new Error('Could not load the selected plant image.');
       }
-      return await res.blob();
+      return ensurePlantNetCompatibleBlob(await res.blob());
     } catch (_) {
       throw new Error(
         'Could not read the preview image. Please upload a photo or open the app via http://127.0.0.1:5000/identifier.html.'
@@ -295,12 +330,16 @@
     return canvas.toDataURL('image/jpeg', 0.8);
   }
 
-  function persistIdentification(results, imageSrc) {
+  function persistIdentification(results, imageSrc, meta) {
     const timestamp = new Date().toISOString();
+    const extra = meta || {};
     const samplePayload = {
       imageSrc: imageSrc,
       fileName: currentFileName,
       sourceMode: currentSourceMode,
+      imagePath: extra.imagePath || '',
+      imageUrl: extra.imageUrl || '',
+      scanId: extra.scanId || null,
       timestamp: timestamp
     };
     const resultsPayload = {
@@ -308,6 +347,9 @@
       imageSrc: imageSrc,
       fileName: currentFileName,
       sourceMode: currentSourceMode,
+      imagePath: extra.imagePath || '',
+      imageUrl: extra.imageUrl || '',
+      scanId: extra.scanId || null,
       timestamp: timestamp
     };
 
@@ -354,10 +396,14 @@
 
         let response;
         try {
-          response = await fetch(API_BASE_URL + '/identify', {
-            method: 'POST',
-            body: formData
-          });
+          const fetcher = apiConfig && apiConfig.authFetch ? apiConfig.authFetch : fetch;
+          response = await fetcher(
+            apiConfig && apiConfig.authFetch ? '/identify' : API_BASE_URL + '/identify',
+            {
+              method: 'POST',
+              body: formData
+            }
+          );
         } catch (_) {
           throw new Error(
             'Could not reach the Plant Identifier API server (' +
@@ -378,7 +424,11 @@
         }
 
         const imageSrc = previewImage ? previewImage.getAttribute('src') : 'assets/sunflower-preview.jpg';
-        persistIdentification(data.results, imageSrc);
+        persistIdentification(data.results, imageSrc, {
+          imagePath: data.image_path,
+          imageUrl: data.image_url,
+          scanId: data.scan_id
+        });
         window.location.href = 'results.html';
       } catch (err) {
         const message = (err && err.message) || 'Plant identification failed. Please try again.';

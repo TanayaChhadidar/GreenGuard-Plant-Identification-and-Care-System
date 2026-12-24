@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plant Details — Plant World</title>
+  <link rel="stylesheet" href="css/design-system.css" />
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/details.css" />
+</head>
+<body class="app-body">
+  <header class="app-navbar">
+    <div class="app-navbar__inner">
+      <a href="garden.html" class="app-brand" aria-label="Plant World home">
+        <span class="app-brand__badge" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+          </svg>
+        </span>
+        <span>Plant World</span>
+      </a>
+
+      <nav class="app-nav" aria-label="Primary">
+        <a href="garden.html" class="app-nav__link is-active">Home</a>
+        <a href="reminders.html" class="app-nav__link">Reminders</a>
+        <a href="identifier.html" class="app-nav__link">AI Identifier</a>
+        <a href="disease.html" class="app-nav__link">Disease Detection</a>
+        <a href="about.html" class="app-nav__link">About Us</a>
+      </nav>
+
+      <div class="app-navbar__user">
+        <span class="app-navbar__greeting" id="userGreeting">Hi, Gardener</span>
+        <button type="button" class="btn-outline btn-logout" id="logoutBtn">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <a href="garden.html" class="details-back">&larr; Back to My Garden</a>
+
+    <div id="plantDetailsBanner" class="status-banner" role="status" aria-live="polite" style="margin-bottom: 16px;"></div>
+
+    <div id="plantLoadingCard" class="surface-card details-state-card">
+      <p>Loading plant details...</p>
+    </div>
+
+    <div id="plantDetailsShell" class="details-shell" hidden>
+      <section class="surface-card details-hero-card" aria-label="Plant summary">
+        <div class="details-media">
+          <img id="plantHeroImage" src="assets/monstera-deliciosa.jpg" alt="Saved plant" />
+        </div>
+
+        <div>
+          <div class="details-badges">
+            <span class="details-pill" id="plantStatusBadge">Healthy</span>
+            <span class="details-pill" id="plantConfidenceBadge" hidden></span>
+          </div>
+
+          <h1 class="details-title" id="plantCommonName">Plant Name</h1>
+          <p class="details-scientific" id="plantScientificName">Scientific Name</p>
+          <p class="details-description" id="plantDescription"></p>
+
+          <div class="details-meta-grid" id="plantIdMetaGrid"></div>
+
+          <div class="details-actions">
+            <a href="#plantReminderForm" class="btn-outline" id="jumpReminderBtn">Add Reminder</a>
+            <button type="button" class="btn-danger-outline" id="removePlantBtn">Remove Plant</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="details-two-col">
+        <section class="surface-card details-panel" aria-label="Care requirements and guide">
+          <h2 class="details-section-title">Care Requirements &amp; Guide</h2>
+          <div class="care-req-grid" id="careReqGrid"></div>
+          <div class="care-guide-box" id="careGuideBox"></div>
+        </section>
+
+        <section class="surface-card details-panel" aria-label="Plant reminders">
+          <h2 class="details-section-title">Reminders for This Plant</h2>
+          <div class="details-reminders-list" id="plantRemindersList"></div>
+
+          <form id="plantReminderForm" class="details-inline-form" novalidate>
+            <h3>Add Care Reminder</h3>
+            <div class="details-inline-row">
+              <div class="form-group">
+                <label for="plantTaskSelect" class="form-label">Care Task</label>
+                <div class="select-wrapper">
+                  <select id="plantTaskSelect" class="form-control form-select">
+                    <option value="Watering" selected>Watering</option>
+                    <option value="Fertilizing">Fertilizing</option>
+                    <option value="Pruning">Pruning</option>
+                    <option value="Repotting">Repotting</option>
+                    <option value="Custom">Custom</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="plantReminderDueDate" class="form-label">Due Date</label>
+                <input type="date" id="plantReminderDueDate" class="form-control" required />
+              </div>
+            </div>
+
+            <div class="form-group" id="plantCustomTaskGroup" hidden>
+              <label for="plantCustomTaskInput" class="form-label">Custom Task</label>
+              <input type="text" id="plantCustomTaskInput" class="form-control" placeholder="e.g., Mist leaves" maxlength="50" />
+            </div>
+
+            <button type="submit" id="savePlantReminderBtn" class="btn-primary-split">
+              <span>Add Reminder</span>
+            </button>
+          </form>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="js/api-config.js"></script>
+  <script src="js/plant-details.js"></script>
+</body>
+</html>

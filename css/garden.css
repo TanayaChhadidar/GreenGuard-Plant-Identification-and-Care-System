@@ -162,6 +162,71 @@
   color: #7c5c19;
 }
 
+.plant-card--clickable {
+  cursor: pointer;
+}
+
+.garden-card__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-top: auto;
+}
+
+.garden-card__remove {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 0.72rem;
+}
+
+.garden-empty-card {
+  padding: 26px 24px;
+  text-align: center;
+  margin-bottom: 22px;
+  border-style: dashed;
+}
+
+.garden-empty-card__title {
+  margin: 0 0 6px;
+  font-family: var(--font-serif);
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--green-ink);
+}
+
+.garden-empty-card__desc {
+  margin: 0 0 14px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.saved-diseases-section {
+  margin-bottom: 24px;
+}
+
+.garden-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.garden-section-head__title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--green-ink);
+}
+
+.garden-count-pill--soft {
+  background-color: #e8efe3;
+  color: var(--green-deep);
+}
+
 /* Two-Column Tips & Disease Prevention Section */
 .guides-grid {
   display: grid;

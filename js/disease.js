@@ -48,6 +48,7 @@
   const diagnosisConfidence = document.getElementById('diagnosisConfidence');
   const diagnosisConfidenceTrack = document.getElementById('diagnosisConfidenceTrack');
   const diagnosisConfidenceBar = document.getElementById('diagnosisConfidenceBar');
+  const saveDiseaseBtn = document.getElementById('saveDiseaseBtn');
   const diagnosisWikiLink = document.getElementById('diagnosisWikiLink');
 
   const diagnosisDetailsGrid = document.getElementById('diagnosisDetailsGrid');
@@ -343,6 +344,8 @@
 
     const results = Array.isArray(data.results) ? data.results : [];
     if (results.length === 0) {
+      currentDiagnosisContext = null;
+      setSaveDiseaseState(null);
       if (primaryDiagnosisCard) primaryDiagnosisCard.hidden = true;
       if (diagnosisDetailsGrid) diagnosisDetailsGrid.hidden = true;
       if (referenceImagesSection) referenceImagesSection.hidden = true;
@@ -353,6 +356,14 @@
     }
 
     const primary = results[0];
+    currentDiagnosisContext = {
+      diagnosisId: data.diagnosis_id || null,
+      imagePath: data.image_path || '',
+      cropHealth: data.crop_health || 'unknown',
+      cropName: crops.length ? crops.join(', ') : '',
+      primary: primary
+    };
+    setSaveDiseaseState(null);
     const previewSrc = previewImage ? previewImage.getAttribute('src') : 'assets/monstera-deliciosa.jpg';
     const confidence = Math.min(100, Math.max(0, Math.round((Number(primary.confidence) || 0) * 100) / 100));
     const riskLevel = (primary.risk_level || 'moderate').toLowerCase();
@@ -625,10 +636,14 @@
 
         let response;
         try {
-          response = await fetch(API_BASE_URL + '/detect_disease', {
-            method: 'POST',
-            body: formData
-          });
+          const fetcher = apiConfig && apiConfig.authFetch ? apiConfig.authFetch : fetch;
+          response = await fetcher(
+            apiConfig && apiConfig.authFetch ? '/detect_disease' : API_BASE_URL + '/detect_disease',
+            {
+              method: 'POST',
+              body: formData
+            }
+          );
         } catch (_) {
           throw new Error(
             'Could not reach the Disease Detection API server (' +
@@ -650,7 +665,12 @@
           );
         }
 
-        showBanner('success', 'Disease detection completed.');
+        showBanner(
+          'success',
+          data.diagnosis_id
+            ? 'Disease detection completed and saved to your history.'
+            : 'Disease detection completed.'
+        );
         renderDiagnosis(data);
       } catch (err) {
         showBanner('error', (err && err.message) || 'Disease detection failed. Please try again.');
@@ -659,6 +679,135 @@
           detectBtnLabel.textContent = 'Detect Disease';
         }
         detectBtn.disabled = false;
+      }
+    });
+  }
+
+  let currentDiagnosisContext = null;
+
+  function setSaveDiseaseState(savedId) {
+    if (!saveDiseaseBtn) return;
+    const isSaved = Boolean(savedId);
+    if (isSaved) {
+      saveDiseaseBtn.setAttribute('data-saved-id', String(savedId));
+    } else {
+      saveDiseaseBtn.removeAttribute('data-saved-id');
+    }
+    saveDiseaseBtn.classList.toggle('is-saved', isSaved);
+    const labelEl = saveDiseaseBtn.querySelector('.save-label');
+    if (labelEl) {
+      labelEl.textContent = isSaved ? 'Saved' : 'Save Disease';
+    }
+  }
+
+  if (saveDiseaseBtn) {
+    saveDiseaseBtn.addEventListener('click', async function () {
+      if (saveDiseaseBtn.disabled) return;
+      if (!apiConfig || !apiConfig.getToken()) {
+        showBanner('error', 'Please sign in first to save a disease diagnosis to My Garden.');
+        return;
+      }
+      if (!currentDiagnosisContext || !currentDiagnosisContext.primary) {
+        showBanner('error', 'Run disease detection first before saving.');
+        return;
+      }
+
+      const existingSavedId = saveDiseaseBtn.getAttribute('data-saved-id');
+      const labelEl = saveDiseaseBtn.querySelector('.save-label');
+      saveDiseaseBtn.disabled = true;
+
+      try {
+        if (existingSavedId) {
+          if (labelEl) labelEl.textContent = 'Removing...';
+          const delRes = await apiConfig.authFetch('/api/diseases/saved/' + existingSavedId, {
+            method: 'DELETE'
+          });
+          if (delRes.status === 401) {
+            apiConfig.clearSession();
+            throw new Error('Your session expired. Please sign in again.');
+          }
+          if (!delRes.ok) {
+            const errBody = await delRes.json().catch(function () { return {}; });
+            throw new Error(errBody.error || 'Could not remove saved disease.');
+          }
+          setSaveDiseaseState(null);
+          showBanner('success', 'Disease removed from Saved Diseases.');
+          return;
+        }
+
+        if (labelEl) labelEl.textContent = 'Saving...';
+        const primary = currentDiagnosisContext.primary;
+        const preventionText = Array.isArray(primary.preventive_measures)
+          ? primary.preventive_measures.join('\n')
+          : (primary.preventive_measures || '');
+        const causesText = primary.spreading || primary.trigger || '';
+
+        let res;
+        if (!currentDiagnosisContext.imagePath) {
+          const formData = new FormData();
+          try {
+            const blob = await getImageBlobForUpload();
+            formData.append('disease_image', blob, currentFileName || 'disease.jpg');
+          } catch (_) {
+            // Optional image upload fallback
+          }
+          if (currentDiagnosisContext.diagnosisId) {
+            formData.append('diagnosis_id', String(currentDiagnosisContext.diagnosisId));
+          }
+          formData.append('crop_name', currentDiagnosisContext.cropName || '');
+          formData.append('crop_health', currentDiagnosisContext.cropHealth || 'unknown');
+          formData.append('disease_name', primary.common_name || 'Unknown Condition');
+          formData.append('scientific_name', primary.scientific_name || '');
+          formData.append('pathogen_type', primary.pathogen_type || '');
+          formData.append('confidence', String(primary.confidence || 0));
+          formData.append('risk_level', primary.risk_level || '');
+          formData.append('symptoms', primary.symptoms || '');
+          formData.append('causes', causesText);
+          formData.append('treatment_organic', primary.treatment_organic || '');
+          formData.append('treatment_chemical', primary.treatment_chemical || '');
+          formData.append('preventive_measures', preventionText);
+          res = await apiConfig.authFetch('/api/diseases/saved', {
+            method: 'POST',
+            body: formData
+          });
+        } else {
+          res = await apiConfig.authFetch('/api/diseases/saved', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              diagnosis_id: currentDiagnosisContext.diagnosisId,
+              crop_name: currentDiagnosisContext.cropName || null,
+              crop_health: currentDiagnosisContext.cropHealth || 'unknown',
+              disease_name: primary.common_name || 'Unknown Condition',
+              scientific_name: primary.scientific_name || null,
+              pathogen_type: primary.pathogen_type || null,
+              confidence: primary.confidence || 0,
+              risk_level: primary.risk_level || null,
+              symptoms: primary.symptoms || null,
+              causes: causesText || null,
+              treatment_organic: primary.treatment_organic || null,
+              treatment_chemical: primary.treatment_chemical || null,
+              preventive_measures: preventionText || null,
+              image_path: currentDiagnosisContext.imagePath || null
+            })
+          });
+        }
+
+        const body = await res.json().catch(function () { return {}; });
+        if (res.status === 401) {
+          apiConfig.clearSession();
+          throw new Error('Your session expired. Please sign in again.');
+        }
+        if (!res.ok || !body.disease) {
+          throw new Error(body.error || 'Could not save disease diagnosis.');
+        }
+        setSaveDiseaseState(body.disease.id);
+        showBanner('success', (primary.common_name || 'Disease') + ' saved to Saved Diseases in My Garden.');
+      } catch (err) {
+        setSaveDiseaseState(existingSavedId || null);
+        showBanner('error', (err && err.message) || 'Could not save disease diagnosis.');
+      } finally {
+        saveDiseaseBtn.disabled = false;
       }
     });
   }

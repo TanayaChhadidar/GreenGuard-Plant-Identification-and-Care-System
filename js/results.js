@@ -8,10 +8,8 @@
 (function () {
   'use strict';
 
-  const SAVED_PLANTS_KEY = 'plantWorld_savedPlants';
   const IDENTIFIED_SAMPLE_KEY = 'plantWorld_identifiedSample';
   const IDENTIFIED_RESULTS_KEY = 'plantWorld_identifiedResults';
-  const CURRENT_USER_KEY = 'plantWorld_currentUser';
   const apiConfig = window.PLANT_WORLD_API;
   const API_BASE_URL = apiConfig
     ? apiConfig.getBaseUrl()
@@ -89,6 +87,9 @@
     btn.setAttribute('data-plant-family', family);
     btn.setAttribute('data-plant-genus', genus);
     btn.setAttribute('data-plant-confidence', confidence);
+    if (plant.isTopMatch) {
+      btn.setAttribute('data-top-match', 'true');
+    }
   }
 
   function createAlternativeCard(plant) {
@@ -194,7 +195,7 @@
       confidenceBar.setAttribute('data-target-width', confidence);
     }
     if (topMatchSaveBtn) {
-      setSaveButtonDataset(topMatchSaveBtn, top);
+      setSaveButtonDataset(topMatchSaveBtn, Object.assign({}, top, { isTopMatch: true }));
     }
 
     const alternatives = identifiedResults.results.slice(1);
@@ -211,52 +212,125 @@
     }
   }
 
-  function getSaveButtons() {
-    return Array.from(document.querySelectorAll('[data-save-plant]'));
-  }
-
-  function syncSaveButtons() {
-    const saved = readStorage(SAVED_PLANTS_KEY, []);
-    getSaveButtons().forEach(function (btn) {
-      const id = btn.getAttribute('data-plant-id');
-      const isSaved = saved.some(function (item) {
-        return item.id === id;
-      });
-      btn.classList.toggle('is-saved', isSaved);
-      const labelEl = btn.querySelector('.save-label');
-      if (labelEl) {
-        labelEl.textContent = isSaved ? 'Saved' : 'Save Plant';
-      }
-    });
-  }
-
-  async function savePlantToBackend(plantData) {
-    if (apiConfig && apiConfig.isHostedWithoutBackend()) return false;
-    const imageSrc = topMatchImage ? topMatchImage.getAttribute('src') : '';
-    if (!imageSrc) return false;
-
-    const imgRes = await fetch(imageSrc);
-    if (!imgRes.ok) return false;
-    const blob = await imgRes.blob();
-
-    const currentUser = readStorage(CURRENT_USER_KEY, null);
-    const formData = new FormData();
-    formData.append('plant_image', blob, 'plant.jpg');
-    if (currentUser && currentUser.id) {
-      formData.append('user_id', String(currentUser.id));
+  function setButtonSavedState(btn, savedId) {
+    if (!btn) return;
+    const isSaved = Boolean(savedId);
+    if (isSaved) {
+      btn.setAttribute('data-saved-id', String(savedId));
+    } else {
+      btn.removeAttribute('data-saved-id');
     }
+    btn.classList.toggle('is-saved', isSaved);
+    const labelEl = btn.querySelector('.save-label');
+    if (labelEl) {
+      labelEl.textContent = isSaved ? 'Saved' : 'Save Plant';
+    }
+  }
+
+  async function syncSaveButtonsFromBackend() {
+    if (!apiConfig || !apiConfig.getToken() || apiConfig.isHostedWithoutBackend()) {
+      return;
+    }
+    const identifiedResults = readStorage(IDENTIFIED_RESULTS_KEY, null);
+    const scanId = identifiedResults && identifiedResults.scanId ? Number(identifiedResults.scanId) : null;
+    if (!scanId) return;
+
+    try {
+      const res = await apiConfig.authFetch('/api/garden');
+      if (!res.ok) return;
+      const data = await res.json().catch(function () {
+        return {};
+      });
+      const plants = Array.isArray(data.plants) ? data.plants : [];
+      getSaveButtons().forEach(function (btn) {
+        const sci = (btn.getAttribute('data-plant-scientific') || '').toLowerCase();
+        const match = plants.find(function (p) {
+          return Number(p.scanned_plant_id) === scanId &&
+            (p.scientific_name || '').toLowerCase() === sci;
+        });
+        if (match && match.id) {
+          setButtonSavedState(btn, match.id);
+        }
+      });
+    } catch (_) {
+      // Ignore sync errors
+    }
+  }
+
+  async function savePlantToBackend(plantData, isTopMatch) {
+    if (!apiConfig || !apiConfig.getToken()) {
+      throw new Error('Please sign in first to save plants to My Garden.');
+    }
+    if (apiConfig.isHostedWithoutBackend()) {
+      throw new Error('Backend API URL is not configured.');
+    }
+
+    const identifiedResults = readStorage(IDENTIFIED_RESULTS_KEY, null);
+    const identifiedSample = readStorage(IDENTIFIED_SAMPLE_KEY, null);
+    const formData = new FormData();
     formData.append('common_name', plantData.name);
     formData.append('scientific_name', plantData.scientific);
-    formData.append('family', plantData.family);
-    formData.append('genus', plantData.genus);
+    formData.append('family', plantData.family || '');
+    formData.append('genus', plantData.genus || '');
     formData.append('confidence', plantData.confidence || '0');
 
-    const response = await fetch(API_BASE_URL + '/save_plant', {
+    if (isTopMatch && identifiedResults && identifiedResults.scanId) {
+      formData.append('scanned_plant_id', String(identifiedResults.scanId));
+    }
+
+    const details = {
+      family: plantData.family || '',
+      genus: plantData.genus || '',
+      confidence: plantData.confidence ? Number(plantData.confidence) : null,
+      source: (identifiedSample && identifiedSample.mode) || 'upload',
+      identified_at: (identifiedResults && identifiedResults.timestamp) || new Date().toISOString()
+    };
+    formData.append('identification_details', JSON.stringify(details));
+
+    const imageSrc = topMatchImage ? topMatchImage.getAttribute('src') : '';
+    if (identifiedResults && identifiedResults.imagePath) {
+      formData.append('image_path', identifiedResults.imagePath);
+    } else if (imageSrc) {
+      const imgRes = await fetch(imageSrc).catch(function () {
+        return null;
+      });
+      if (imgRes && imgRes.ok) {
+        formData.append('plant_image', await imgRes.blob(), 'plant.jpg');
+      }
+    }
+
+    const res = await apiConfig.authFetch('/api/garden', {
       method: 'POST',
       body: formData
     });
+    const body = await res.json().catch(function () {
+      return {};
+    });
+    if (res.status === 401) {
+      apiConfig.clearSession();
+      throw new Error('Your session expired. Please sign in again to save plants.');
+    }
+    if (!res.ok || !body.plant) {
+      throw new Error(body.error || 'Could not save plant to My Garden.');
+    }
+    return body.plant;
+  }
 
-    return response.ok;
+  async function removePlantFromBackend(savedId) {
+    if (!savedId || !apiConfig || !apiConfig.getToken()) {
+      throw new Error('Please sign in first.');
+    }
+    const res = await apiConfig.authFetch('/api/garden/' + savedId, { method: 'DELETE' });
+    if (res.status === 401) {
+      apiConfig.clearSession();
+      throw new Error('Your session expired. Please sign in again.');
+    }
+    if (!res.ok) {
+      const body = await res.json().catch(function () {
+        return {};
+      });
+      throw new Error(body.error || 'Could not remove plant from My Garden.');
+    }
   }
 
   // Render API results first, then animate confidence bar
@@ -272,56 +346,54 @@
   }
 
   // Delegate Save Plant button clicks (handles top match + dynamic alternative matches)
-  document.addEventListener('click', function (event) {
+  document.addEventListener('click', async function (event) {
     const btn = event.target.closest('[data-save-plant]');
-    if (!btn) return;
+    if (!btn || btn.disabled) return;
 
-    const id = btn.getAttribute('data-plant-id');
-    const name = btn.getAttribute('data-plant-name');
-    const scientific = btn.getAttribute('data-plant-scientific');
-    const family = btn.getAttribute('data-plant-family');
-    const genus = btn.getAttribute('data-plant-genus');
-    const confidence = btn.getAttribute('data-plant-confidence');
-
-    let saved = readStorage(SAVED_PLANTS_KEY, []);
-    const exists = saved.some(function (item) {
-      return item.id === id;
-    });
-
-    if (exists) {
-      saved = saved.filter(function (item) {
-        return item.id !== id;
-      });
-      localStorage.setItem(SAVED_PLANTS_KEY, JSON.stringify(saved));
-      syncSaveButtons();
-      showBanner(name + ' removed from your saved collection.');
+    if (!apiConfig || !apiConfig.getToken()) {
+      showBanner('Please sign in to save plants to your personal My Garden collection.', 'error');
       return;
     }
 
-    saved.push({
-      id: id,
-      name: name,
-      scientific: scientific,
-      family: family,
-      genus: genus,
-      confidence: confidence,
-      image: topMatchImage ? topMatchImage.getAttribute('src') : 'assets/dumb-cane.jpg',
-      savedAt: new Date().toISOString()
-    });
-    localStorage.setItem(SAVED_PLANTS_KEY, JSON.stringify(saved));
-    syncSaveButtons();
-    showBanner(name + ' (' + scientific + ') saved to My Garden Collection.');
+    const name = btn.getAttribute('data-plant-name') || 'Plant';
+    const scientific = btn.getAttribute('data-plant-scientific') || '';
+    const family = btn.getAttribute('data-plant-family') || '';
+    const genus = btn.getAttribute('data-plant-genus') || '';
+    const confidence = btn.getAttribute('data-plant-confidence') || '0';
+    const isTopMatch = btn.getAttribute('data-top-match') === 'true';
+    const existingSavedId = btn.getAttribute('data-saved-id');
 
-    savePlantToBackend({
-      name: name,
-      scientific: scientific,
-      family: family,
-      genus: genus,
-      confidence: confidence
-    }).catch(function () {
-      // Keep local collection saved even if backend DB is unavailable
-    });
+    btn.disabled = true;
+    const labelEl = btn.querySelector('.save-label');
+
+    try {
+      if (existingSavedId) {
+        if (labelEl) labelEl.textContent = 'Removing...';
+        await removePlantFromBackend(existingSavedId);
+        setButtonSavedState(btn, null);
+        showBanner(name + ' removed from My Garden.', 'success');
+      } else {
+        if (labelEl) labelEl.textContent = 'Saving...';
+        const dbPlant = await savePlantToBackend(
+          {
+            name: name,
+            scientific: scientific,
+            family: family,
+            genus: genus,
+            confidence: confidence
+          },
+          isTopMatch
+        );
+        setButtonSavedState(btn, dbPlant.id);
+        showBanner(name + ' (' + scientific + ') saved to My Garden.', 'success');
+      }
+    } catch (err) {
+      setButtonSavedState(btn, existingSavedId || null);
+      showBanner((err && err.message) || 'Action failed. Please try again.', 'error');
+    } finally {
+      btn.disabled = false;
+    }
   });
 
-  syncSaveButtons();
+  syncSaveButtonsFromBackend();
 })();
