@@ -371,13 +371,36 @@
     const signinForm = document.getElementById('signinForm');
     if (!signinForm) return;
 
+    const forgotPasswordForm = document.getElementById('forgotPasswordForm');
+    const forgotPasswordLink = document.getElementById('forgotPasswordLink');
+    const backToSigninBtn = document.getElementById('backToSigninBtn');
+    const authCardEyebrow = document.getElementById('authCardEyebrow');
+    const authCardTitle = document.getElementById('authCardTitle');
+    const authCardSubtitle = document.getElementById('authCardSubtitle');
+
     const emailInput = document.getElementById('email');
     const passwordInput = document.getElementById('password');
-
     const emailError = document.getElementById('emailError');
     const passwordError = document.getElementById('passwordError');
 
+    const resetEmailInput = document.getElementById('resetEmail');
+    const resetNewPasswordInput = document.getElementById('resetNewPassword');
+    const resetConfirmPasswordInput = document.getElementById('resetConfirmPassword');
+    const resetEmailError = document.getElementById('resetEmailError');
+    const resetNewPasswordError = document.getElementById('resetNewPasswordError');
+    const resetConfirmPasswordError = document.getElementById('resetConfirmPasswordError');
+
     const resetPasswordToggle = initPasswordToggle(passwordInput, 'togglePasswordBtn', 'password');
+    const resetNewPwdToggle = initPasswordToggle(
+      resetNewPasswordInput,
+      'toggleResetPasswordBtn',
+      'new password'
+    );
+    const resetConfirmPwdToggle = initPasswordToggle(
+      resetConfirmPasswordInput,
+      'toggleResetConfirmBtn',
+      'confirm password'
+    );
 
     function validatePassword() {
       if (!passwordInput.value) {
@@ -388,12 +411,97 @@
       return true;
     }
 
+    function validateResetNewPassword() {
+      if (!resetNewPasswordInput) return true;
+      const value = resetNewPasswordInput.value;
+      if (!value) {
+        setFieldError(resetNewPasswordInput, resetNewPasswordError, 'Please enter a new password.');
+        return false;
+      }
+      if (value.length < 6) {
+        setFieldError(
+          resetNewPasswordInput,
+          resetNewPasswordError,
+          'Password must be at least 6 characters.'
+        );
+        return false;
+      }
+      setFieldError(resetNewPasswordInput, resetNewPasswordError, '');
+      return true;
+    }
+
+    function showSignInView() {
+      if (!forgotPasswordForm) return;
+      signinForm.hidden = false;
+      forgotPasswordForm.hidden = true;
+      if (authCardEyebrow) authCardEyebrow.textContent = 'WELCOME BACK';
+      if (authCardTitle) authCardTitle.textContent = 'Sign in';
+      if (authCardSubtitle) authCardSubtitle.textContent = 'Sign in to get back to your garden.';
+    }
+
+    function showForgotPasswordView() {
+      if (!forgotPasswordForm) return;
+      clearBanner();
+      signinForm.hidden = true;
+      forgotPasswordForm.hidden = false;
+      if (authCardEyebrow) authCardEyebrow.textContent = 'ACCOUNT RECOVERY';
+      if (authCardTitle) authCardTitle.textContent = 'Reset password';
+      if (authCardSubtitle) {
+        authCardSubtitle.textContent = 'Enter your account email and choose a new password.';
+      }
+      if (resetEmailInput && emailInput && emailInput.value.trim()) {
+        resetEmailInput.value = emailInput.value.trim();
+      }
+      if (resetEmailInput) resetEmailInput.focus();
+    }
+
+    if (forgotPasswordLink) {
+      forgotPasswordLink.addEventListener('click', showForgotPasswordView);
+    }
+    if (backToSigninBtn) {
+      backToSigninBtn.addEventListener('click', function () {
+        clearBanner();
+        showSignInView();
+      });
+    }
+
     emailInput.addEventListener('input', function () {
       if (emailInput.classList.contains('is-invalid')) validateEmailField(emailInput, emailError);
     });
     passwordInput.addEventListener('input', function () {
       if (passwordInput.classList.contains('is-invalid')) validatePassword();
     });
+
+    if (resetEmailInput) {
+      resetEmailInput.addEventListener('input', function () {
+        if (resetEmailInput.classList.contains('is-invalid')) {
+          validateEmailField(resetEmailInput, resetEmailError);
+        }
+      });
+    }
+    if (resetNewPasswordInput) {
+      resetNewPasswordInput.addEventListener('input', function () {
+        if (resetNewPasswordInput.classList.contains('is-invalid')) validateResetNewPassword();
+        if (resetConfirmPasswordInput && resetConfirmPasswordInput.classList.contains('is-invalid')) {
+          validateConfirmPasswordField(
+            resetNewPasswordInput,
+            resetConfirmPasswordInput,
+            resetConfirmPasswordError
+          );
+        }
+      });
+    }
+    if (resetConfirmPasswordInput) {
+      resetConfirmPasswordInput.addEventListener('input', function () {
+        if (resetConfirmPasswordInput.classList.contains('is-invalid')) {
+          validateConfirmPasswordField(
+            resetNewPasswordInput,
+            resetConfirmPasswordInput,
+            resetConfirmPasswordError
+          );
+        }
+      });
+    }
 
     signinForm.addEventListener('submit', async function (event) {
       event.preventDefault();
@@ -448,6 +556,70 @@
         if (submitBtn) submitBtn.disabled = false;
       }
     });
+
+    if (forgotPasswordForm) {
+      forgotPasswordForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        clearBanner();
+
+        const valid =
+          validateEmailField(resetEmailInput, resetEmailError) &
+          validateResetNewPassword() &
+          validateConfirmPasswordField(
+            resetNewPasswordInput,
+            resetConfirmPasswordInput,
+            resetConfirmPasswordError
+          );
+
+        if (!valid) return;
+
+        const submitBtn = forgotPasswordForm.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
+
+        const targetEmail = resetEmailInput.value.trim().toLowerCase();
+        const newPassword = resetNewPasswordInput.value;
+
+        try {
+          const response = await fetch(API_BASE_URL + '/api/auth/forgot-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email: targetEmail,
+              new_password: newPassword
+            })
+          });
+
+          const data = await response.json().catch(function () {
+            return {};
+          });
+
+          if (!response.ok) {
+            if (response.status === 404) {
+              setFieldError(
+                resetEmailInput,
+                resetEmailError,
+                data.error || 'No account found with that email.'
+              );
+            }
+            showBanner('error', data.error || 'Could not reset password. Please try again.');
+            return;
+          }
+
+          forgotPasswordForm.reset();
+          if (resetNewPwdToggle) resetNewPwdToggle();
+          if (resetConfirmPwdToggle) resetConfirmPwdToggle();
+
+          showSignInView();
+          if (emailInput) emailInput.value = targetEmail;
+          if (passwordInput) passwordInput.value = '';
+          showBanner('success', 'Password updated! Sign in with your new password.');
+        } catch (_) {
+          showBanner('error', 'Unable to reach the authentication server. Please try again.');
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+        }
+      });
+    }
   }
 
   initShowcaseCarousel();
