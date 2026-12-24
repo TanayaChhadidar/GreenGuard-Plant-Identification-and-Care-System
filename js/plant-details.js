@@ -269,6 +269,36 @@
     });
   }
 
+  function getTodayIsoDate() {
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    return yyyy + '-' + mm + '-' + dd;
+  }
+
+  function validateDueDateValue(value) {
+    if (!value) return 'Please select a due date.';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return 'Please enter a valid due date.';
+    const parts = value.split('-').map(Number);
+    const parsed = new Date(parts[0], parts[1] - 1, parts[2]);
+    if (
+      parsed.getFullYear() !== parts[0] ||
+      parsed.getMonth() !== parts[1] - 1 ||
+      parsed.getDate() !== parts[2]
+    ) {
+      return 'Please enter a valid calendar date.';
+    }
+    if (value < getTodayIsoDate()) {
+      return 'Due date cannot be in the past.';
+    }
+    return '';
+  }
+
+  if (plantReminderDueDate) {
+    plantReminderDueDate.min = getTodayIsoDate();
+  }
+
   if (plantReminderForm) {
     plantReminderForm.addEventListener('submit', async function (event) {
       event.preventDefault();
@@ -283,8 +313,9 @@
         showBanner('Please enter a custom care task.', 'error');
         return;
       }
-      if (!dueDate) {
-        showBanner('Please select a due date.', 'error');
+      const dueDateErr = validateDueDateValue(dueDate);
+      if (dueDateErr) {
+        showBanner(dueDateErr, 'error');
         return;
       }
 
