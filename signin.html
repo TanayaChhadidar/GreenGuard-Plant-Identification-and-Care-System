@@ -62,9 +62,9 @@
 
       <div class="auth-card-wrap">
         <div class="auth-card">
-          <p class="auth-card__eyebrow">WELCOME BACK</p>
-          <h1 class="auth-card__title">Sign in</h1>
-          <p class="auth-card__subtitle">Sign in to get back to your garden.</p>
+          <p class="auth-card__eyebrow" id="authCardEyebrow">WELCOME BACK</p>
+          <h1 class="auth-card__title" id="authCardTitle">Sign in</h1>
+          <p class="auth-card__subtitle" id="authCardSubtitle">Sign in to get back to your garden.</p>
 
           <div id="formBanner" class="status-banner" role="status" aria-live="polite"></div>
 
@@ -79,7 +79,10 @@
             </div>
 
             <div class="form-group">
-              <label for="password" class="form-label">Password</label>
+              <div class="form-label-row">
+                <label for="password" class="form-label">Password</label>
+                <button type="button" id="forgotPasswordLink" class="auth-inline-link">Forgot password?</button>
+              </div>
               <div class="input-wrapper">
                 <input type="password" id="password" name="password" class="form-control form-control--has-action"
                   placeholder="Enter your password" autocomplete="current-password" required />
@@ -108,6 +111,84 @@
               <button type="submit" class="btn-primary-split" id="loginBtn">
                 <span>Login</span>
                 <span class="btn-arrow" aria-hidden="true">&#8594;</span>
+              </button>
+            </div>
+          </form>
+
+          <form id="forgotPasswordForm" class="auth-form" novalidate hidden>
+            <div class="form-group">
+              <label for="resetEmail" class="form-label">Account Email</label>
+              <div class="input-wrapper">
+                <input type="email" id="resetEmail" name="resetEmail" class="form-control" placeholder="you@example.com"
+                  autocomplete="email" required />
+              </div>
+              <span id="resetEmailError" class="field-error"></span>
+            </div>
+
+            <div class="form-group">
+              <label for="resetNewPassword" class="form-label">New Password</label>
+              <div class="input-wrapper">
+                <input type="password" id="resetNewPassword" name="resetNewPassword"
+                  class="form-control form-control--has-action" placeholder="Create a new password"
+                  autocomplete="new-password" minlength="6" required />
+                <button type="button" id="toggleResetPasswordBtn" class="input-action-btn"
+                  aria-label="Show new password" aria-pressed="false">
+                  <svg class="eye-open-icon" width="17" height="17" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+                    aria-hidden="true">
+                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                  <svg class="eye-closed-icon" width="17" height="17" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+                    style="display: none;" aria-hidden="true">
+                    <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                    <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                    <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                    <line x1="2" x2="22" y1="2" y2="22" />
+                  </svg>
+                </button>
+              </div>
+              <span id="resetNewPasswordError" class="field-error"></span>
+            </div>
+
+            <div class="form-group">
+              <label for="resetConfirmPassword" class="form-label">Confirm New Password</label>
+              <div class="input-wrapper">
+                <input type="password" id="resetConfirmPassword" name="resetConfirmPassword"
+                  class="form-control form-control--has-action" placeholder="Confirm new password"
+                  autocomplete="new-password" minlength="6" required />
+                <button type="button" id="toggleResetConfirmBtn" class="input-action-btn"
+                  aria-label="Show confirm password" aria-pressed="false">
+                  <svg class="eye-open-icon" width="17" height="17" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+                    aria-hidden="true">
+                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                  <svg class="eye-closed-icon" width="17" height="17" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+                    style="display: none;" aria-hidden="true">
+                    <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                    <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                    <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                    <line x1="2" x2="22" y1="2" y2="22" />
+                  </svg>
+                </button>
+              </div>
+              <span id="resetConfirmPasswordError" class="field-error"></span>
+            </div>
+
+            <div class="auth-form__submit">
+              <button type="submit" class="btn-primary-split" id="resetPasswordBtn">
+                <span>Reset Password</span>
+                <span class="btn-arrow" aria-hidden="true">&#8594;</span>
+              </button>
+            </div>
+
+            <div class="auth-secondary-action">
+              <button type="button" id="backToSigninBtn" class="auth-inline-link">
+                &#8592; Back to Sign in
               </button>
             </div>
           </form>

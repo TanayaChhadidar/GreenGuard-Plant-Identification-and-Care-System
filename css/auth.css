@@ -337,3 +337,36 @@
     grid-template-columns: 1fr;
   }
 }
+
+.form-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.auth-inline-link {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--green-deep);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: color 0.15s ease;
+}
+
+.auth-inline-link:hover {
+  color: var(--green-ink);
+}
+
+.auth-secondary-action {
+  margin-top: 12px;
+  text-align: center;
+}
+
+.auth-form[hidden] {
+  display: none;
+}
