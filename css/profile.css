@@ -1,0 +1,174 @@
+/* ==========================================================================
+   Plant World (GreenGuard) — User Profile Screen Styles
+   ========================================================================== */
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: 310px 1fr;
+  gap: 22px;
+  align-items: start;
+}
+
+.profile-grid[hidden],
+.profile-guest-card[hidden] {
+  display: none;
+}
+
+.profile-summary-card {
+  padding: 28px 22px 24px;
+  text-align: center;
+}
+
+.profile-avatar-wrap {
+  width: 96px;
+  height: 96px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid var(--border-subtle);
+  background-color: #e7efe0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-avatar-fallback {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--green-deep);
+}
+
+.profile-summary__name {
+  margin: 0 0 4px;
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--green-ink);
+}
+
+.profile-summary__email {
+  margin: 0 0 10px;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  word-break: break-word;
+}
+
+.profile-role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background-color: #e4efe1;
+  color: var(--green-deep);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.profile-photo-actions {
+  margin-top: 16px;
+}
+
+.profile-upload-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.profile-meta-list {
+  margin: 22px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.profile-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.82rem;
+}
+
+.profile-meta-row dt {
+  color: var(--text-muted);
+}
+
+.profile-meta-row dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--green-ink);
+}
+
+.profile-forms-col {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.profile-form-card,
+.profile-guest-card {
+  padding: 26px 28px;
+}
+
+.profile-card__title {
+  margin: 0 0 4px;
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--green-ink);
+}
+
+.profile-card__subtitle {
+  margin: 0 0 18px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.profile-form__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.profile-form__actions,
+.profile-guest-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.profile-save-btn,
+.profile-cta-btn {
+  width: auto;
+  min-width: 190px;
+}
+
+@media (max-width: 860px) {
+  .profile-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .profile-form__row {
+    grid-template-columns: 1fr;
+  }
+}
