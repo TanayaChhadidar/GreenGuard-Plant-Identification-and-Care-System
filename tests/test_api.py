@@ -232,6 +232,42 @@ def test_auth_forgot_password_resets_and_allows_login(client):
     assert new_login.status_code == 200
 
 
+def test_auth_profile_update_and_change_password(client):
+    headers, _ = _register_and_get_headers(
+        client, "Tanaya", "profile@example.com", password="initial123", role="user"
+    )
+
+    update_resp = client.patch(
+        "/api/auth/profile",
+        headers=headers,
+        json={"name": "Tanaya Chhadidar", "phone": "+91 98765 43210"},
+    )
+    assert update_resp.status_code == 200
+    updated_user = update_resp.get_json()["user"]
+    assert updated_user["name"] == "Tanaya Chhadidar"
+    assert updated_user["phone"] == "+91 98765 43210"
+
+    bad_pwd = client.post(
+        "/api/auth/change-password",
+        headers=headers,
+        json={"current_password": "wrong", "new_password": "updated123"},
+    )
+    assert bad_pwd.status_code == 401
+
+    good_pwd = client.post(
+        "/api/auth/change-password",
+        headers=headers,
+        json={"current_password": "initial123", "new_password": "updated123"},
+    )
+    assert good_pwd.status_code == 200
+
+    login_resp = client.post(
+        "/api/auth/login",
+        json={"email": "profile@example.com", "password": "updated123"},
+    )
+    assert login_resp.status_code == 200
+
+
 def test_identify_requires_image(client):
     response = client.post("/identify")
     assert response.status_code == 400

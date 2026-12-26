@@ -352,6 +352,49 @@ def upload_profile_image():
     }), 200
 
 
+@api_bp.route("/auth/profile", methods=["PATCH"])
+@auth_required
+def update_profile_route():
+    """Update the authenticated user's name and phone number."""
+    payload = request.get_json(silent=True) or {}
+    name = str(payload.get("name") or "").strip()
+    phone = str(payload.get("phone") or "").strip()
+
+    if len(name) < 2:
+        return jsonify({"error": "Name must be at least 2 characters."}), 400
+    if phone:
+        digits = re.sub(r"[\s\-().+]", "", phone)
+        if not re.fullmatch(r"\d{10,15}", digits):
+            return jsonify({"error": "Please enter a valid phone number (10-15 digits)."}), 400
+
+    g.current_user.name = name
+    g.current_user.phone = phone or None
+    db.session.commit()
+
+    avatar_url = resolve_image_url(g.current_user.profile_image_path)
+    return jsonify({"user": serialize_user(g.current_user, profile_image_url=avatar_url)}), 200
+
+
+@api_bp.route("/auth/change-password", methods=["POST"])
+@auth_required
+def change_password_route():
+    """Change the authenticated user's password after verifying current password."""
+    payload = request.get_json(silent=True) or {}
+    current_password = str(payload.get("current_password") or "")
+    new_password = str(payload.get("new_password") or "")
+
+    if not current_password or not new_password:
+        return jsonify({"error": "Current and new passwords are required."}), 400
+    if not verify_password(g.current_user.password, current_password):
+        return jsonify({"error": "Current password is incorrect."}), 401
+    if len(new_password) < 6:
+        return jsonify({"error": "New password must be at least 6 characters."}), 400
+
+    g.current_user.password = hash_password(new_password)
+    db.session.commit()
+    return jsonify({"message": "Password updated successfully."}), 200
+
+
 # -----------------------------
 # SCAN HISTORY & MY GARDEN
 # -----------------------------
