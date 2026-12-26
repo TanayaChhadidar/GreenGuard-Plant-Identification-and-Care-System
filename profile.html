@@ -41,6 +41,7 @@
       </nav>
 
       <div class="app-navbar__user">
+        <button type="button" class="btn-outline btn-logout" id="logoutBtn">Login</button>
         <a href="profile.html" class="app-navbar__greeting" id="userGreeting" title="Open profile">Guest</a>
         <a href="profile.html" class="app-profile-icon-btn is-active" aria-current="page" aria-label="User Profile"
           title="User Profile">
@@ -50,7 +51,6 @@
             <circle cx="12" cy="7" r="4" />
           </svg>
         </a>
-        <button type="button" class="btn-outline btn-logout" id="logoutBtn">Login</button>
       </div>
     </div>
   </header>
@@ -85,20 +85,12 @@
       <!-- Left Column: Avatar & Summary -->
       <aside class="surface-card profile-summary-card" aria-label="Profile overview">
         <div class="profile-avatar-wrap">
-          <img id="profileAvatarImg" class="profile-avatar-img" src="" alt="Profile avatar" hidden />
           <div id="profileAvatarFallback" class="profile-avatar-fallback" aria-hidden="true">U</div>
         </div>
 
         <h2 class="profile-summary__name" id="summaryName">Gardener</h2>
         <p class="profile-summary__email" id="summaryEmail">—</p>
         <span class="profile-role-badge" id="summaryRole">user</span>
-
-        <div class="profile-photo-actions">
-          <input type="file" id="profileImageInput" accept="image/png,image/jpeg,image/webp" hidden />
-          <button type="button" class="btn-outline profile-upload-btn" id="uploadPhotoBtn">
-            Change Profile Photo
-          </button>
-        </div>
 
         <dl class="profile-meta-list">
           <div class="profile-meta-row">

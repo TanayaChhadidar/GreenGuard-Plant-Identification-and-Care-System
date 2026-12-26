@@ -16,7 +16,6 @@
   const profileGuestCard = document.getElementById('profileGuestCard');
   const profileContentGrid = document.getElementById('profileContentGrid');
 
-  const profileAvatarImg = document.getElementById('profileAvatarImg');
   const profileAvatarFallback = document.getElementById('profileAvatarFallback');
   const summaryName = document.getElementById('summaryName');
   const summaryEmail = document.getElementById('summaryEmail');
@@ -25,9 +24,6 @@
   const summaryRemindersCount = document.getElementById('summaryRemindersCount');
   const summaryCreatedAt = document.getElementById('summaryCreatedAt');
   const summaryLastLogin = document.getElementById('summaryLastLogin');
-
-  const profileImageInput = document.getElementById('profileImageInput');
-  const uploadPhotoBtn = document.getElementById('uploadPhotoBtn');
 
   const profileDetailsForm = document.getElementById('profileDetailsForm');
   const profileNameInput = document.getElementById('profileName');
@@ -100,15 +96,9 @@
       })
       .join('');
 
-    if (profileAvatarFallback) profileAvatarFallback.textContent = initials || 'U';
-
-    if (user.profile_image_url && profileAvatarImg) {
-      profileAvatarImg.src = user.profile_image_url;
-      profileAvatarImg.hidden = false;
-      if (profileAvatarFallback) profileAvatarFallback.hidden = true;
-    } else {
-      if (profileAvatarImg) profileAvatarImg.hidden = true;
-      if (profileAvatarFallback) profileAvatarFallback.hidden = false;
+    if (profileAvatarFallback) {
+      profileAvatarFallback.textContent = initials || 'U';
+      profileAvatarFallback.hidden = false;
     }
   }
 
@@ -169,48 +159,6 @@
     } catch (_) {
       showBanner('error', 'Could not refresh live profile details from server.');
     }
-  }
-
-  if (uploadPhotoBtn && profileImageInput) {
-    uploadPhotoBtn.addEventListener('click', function () {
-      profileImageInput.click();
-    });
-
-    profileImageInput.addEventListener('change', async function () {
-      const file = profileImageInput.files && profileImageInput.files[0];
-      if (!file || !apiConfig) return;
-
-      showBanner('', '');
-      uploadPhotoBtn.disabled = true;
-      uploadPhotoBtn.textContent = 'Uploading...';
-
-      try {
-        const formData = new FormData();
-        formData.append('profile_image', file);
-        const res = await apiConfig.authFetch('/api/auth/profile-image', {
-          method: 'POST',
-          body: formData
-        });
-        const data = await res.json().catch(function () {
-          return {};
-        });
-        if (!res.ok) {
-          showBanner('error', data.error || 'Could not upload profile photo.');
-          return;
-        }
-        const current = apiConfig.getCurrentUser() || {};
-        current.profile_image_url = data.profile_image_url;
-        apiConfig.setSession(current, apiConfig.getToken());
-        renderUser(current);
-        showBanner('success', 'Profile photo updated.');
-      } catch (_) {
-        showBanner('error', 'Network error uploading profile photo.');
-      } finally {
-        uploadPhotoBtn.disabled = false;
-        uploadPhotoBtn.textContent = 'Change Profile Photo';
-        profileImageInput.value = '';
-      }
-    });
   }
 
   if (profileDetailsForm) {
