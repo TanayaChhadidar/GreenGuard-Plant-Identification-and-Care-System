@@ -36,12 +36,20 @@
         <a href="reminders.html" class="app-nav__link">Reminders</a>
         <a href="identifier.html" class="app-nav__link">Plant Identifier</a>
         <a href="disease.html" class="app-nav__link">Disease Detection</a>
-        <a href="profile.html" class="app-nav__link is-active" aria-current="page">Profile</a>
+        <a href="garden.html#newsletter" class="app-nav__link">Contact Us</a>
         <a href="about.html" class="app-nav__link">About Us</a>
       </nav>
 
       <div class="app-navbar__user">
-        <span class="app-navbar__greeting" id="userGreeting">Guest</span>
+        <a href="profile.html" class="app-navbar__greeting" id="userGreeting" title="Open profile">Guest</a>
+        <a href="profile.html" class="app-profile-icon-btn is-active" aria-current="page" aria-label="User Profile"
+          title="User Profile">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+        </a>
         <button type="button" class="btn-outline btn-logout" id="logoutBtn">Login</button>
       </div>
     </div>

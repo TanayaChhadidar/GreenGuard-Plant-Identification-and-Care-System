@@ -91,6 +91,32 @@
   white-space: nowrap;
 }
 
+.app-profile-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid #d2dec9;
+  background-color: #e8efe3;
+  color: var(--green-deep);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.app-profile-icon-btn:hover {
+  background-color: #dbe6d3;
+  border-color: #b7cbb0;
+  transform: translateY(-1px);
+}
+
+.app-profile-icon-btn.is-active {
+  background-color: var(--green-deep);
+  border-color: var(--green-deep);
+  color: #ffffff;
+}
+
 /* Main Page Container */
 .app-main {
   flex: 1;
