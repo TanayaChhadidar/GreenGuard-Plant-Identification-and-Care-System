@@ -196,6 +196,10 @@
   cursor: not-allowed;
 }
 
+.btn-outline[hidden] {
+  display: none;
+}
+
 /* Soft Status Badge */
 .status-chip {
   display: inline-flex;
@@ -253,4 +257,159 @@
   .app-main {
     padding: 18px 16px 24px;
   }
+}
+
+/* System Notices & Announcements */
+.system-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.system-notices:empty {
+  display: none;
+}
+
+.system-notice-bar {
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  border: 1px solid #cdddc4;
+  background-color: #eef5ea;
+  color: var(--green-deep);
+}
+
+.system-notice-bar--warning {
+  background-color: #fdf6e6;
+  border-color: #ebd29b;
+  color: #6d4f13;
+}
+
+.system-notice-bar--maintenance {
+  background-color: #fdf3f2;
+  border-color: #e6b8b7;
+  color: #8f2d2b;
+}
+
+/* Identification Credits Card */
+.credits-card {
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+.credits-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.credits-card__title {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--green-ink);
+}
+
+.credits-card__badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.credits-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background-color: #e7efe0;
+  color: var(--green-deep);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.credits-pill--bonus {
+  background-color: #d1ea68;
+  color: #163828;
+}
+
+.credits-pill--low {
+  background-color: #f6e7c4;
+  color: #704f10;
+}
+
+.credits-pill--empty {
+  background-color: #f6e4e2;
+  color: #9b2c2a;
+}
+
+.credits-progress {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background-color: #eceae1;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.credits-progress__fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background-color: var(--green-deep);
+  transition: width 0.25s ease;
+}
+
+.credits-progress__fill.is-low {
+  background-color: #b57b17;
+}
+
+.credits-progress__fill.is-empty {
+  background-color: #b43c3c;
+}
+
+.credits-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.credits-card__reset {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.credits-card__bonus-note {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--green-muted);
+}
+
+.credits-card__note {
+  margin: 0 0 6px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.credits-card__link {
+  font-weight: 700;
+  color: var(--green-deep);
+  text-decoration: underline;
+}
+
+.credits-card__warning {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background-color: var(--error-bg);
+  border: 1px solid var(--error-border);
+  color: var(--error-text);
+  font-size: 0.75rem;
+  font-weight: 500;
 }
