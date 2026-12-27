@@ -616,6 +616,11 @@
     detectBtn.addEventListener('click', async function () {
       clearBanner();
 
+      if (window.PLANT_WORLD_CREDITS && window.PLANT_WORLD_CREDITS.isBlocked()) {
+        showBanner('error', window.PLANT_WORLD_CREDITS.getBlockReason());
+        return;
+      }
+
       if (apiConfig && apiConfig.isHostedWithoutBackend()) {
         showBanner(
           'error',
@@ -659,6 +664,10 @@
           data = {};
         }
 
+        if (window.PLANT_WORLD_CREDITS && data && data.credits) {
+          window.PLANT_WORLD_CREDITS.update(data.credits);
+        }
+
         if (!response.ok || data.error || !Array.isArray(data.results) || data.results.length === 0) {
           throw new Error(
             data.error || 'No plant disease matches found. Please try a clearer leaf photo.'
@@ -679,6 +688,9 @@
           detectBtnLabel.textContent = 'Detect Disease';
         }
         detectBtn.disabled = false;
+        if (window.PLANT_WORLD_CREDITS) {
+          window.PLANT_WORLD_CREDITS.refresh();
+        }
       }
     });
   }

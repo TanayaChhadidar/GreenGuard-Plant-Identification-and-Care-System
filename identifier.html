@@ -40,7 +40,10 @@
         <a href="about.html" class="app-nav__link">About Us</a>
       </nav>
 
-      <span class="app-navbar__meta">PLANT WORLD / FIELD TOOLS</span>
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <a href="admin.html" id="backToAdminBtn" class="btn-outline" hidden>&#8592; Admin Dashboard</a>
+        <span class="app-navbar__meta">PLANT WORLD / FIELD TOOLS</span>
+      </div>
     </div>
   </header>
 
@@ -107,6 +110,8 @@
 
       <!-- Right Column: Identification Methods -->
       <aside class="method-column" aria-label="Choose identification method">
+        <section id="idCreditsWidget" class="surface-card credits-card" aria-label="Identification Credits"></section>
+
         <h2 class="method-column__heading">Choose Identification Method</h2>
 
         <div class="method-stack">
@@ -215,6 +220,7 @@
   </main>
 
   <script src="js/api-config.js"></script>
+  <script src="js/credits.js"></script>
   <script src="js/identifier.js"></script>
 </body>
 </html>
