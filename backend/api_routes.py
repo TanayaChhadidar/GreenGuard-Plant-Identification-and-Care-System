@@ -18,9 +18,18 @@ try:
         serialize_user,
         verify_password,
     )
+    from backend.credits import (
+        get_next_monday_ist_utc,
+        get_system_settings,
+        record_admin_audit,
+        serialize_credits,
+        sync_user_weekly_credits_if_due,
+    )
     from backend.modules import (
+        Announcement,
         CareGuideline,
         ContactMessage,
+        CreditTransaction,
         DiseaseDiagnosis,
         Plant,
         Reminder,
@@ -50,9 +59,18 @@ except ImportError:
         serialize_user,
         verify_password,
     )
+    from credits import (
+        get_next_monday_ist_utc,
+        get_system_settings,
+        record_admin_audit,
+        serialize_credits,
+        sync_user_weekly_credits_if_due,
+    )
     from modules import (
+        Announcement,
         CareGuideline,
         ContactMessage,
+        CreditTransaction,
         DiseaseDiagnosis,
         Plant,
         Reminder,
@@ -237,12 +255,17 @@ def register_user():
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "An account with this email is already registered."}), 409
 
+    settings = get_system_settings()
     user = User(
         name=name,
         email=email,
         phone=phone,
         password=hash_password(password),
         role=role,
+        account_status="active",
+        credits_remaining=max(0, int(settings.default_weekly_credits)),
+        bonus_credits=0,
+        next_credit_reset_at=get_next_monday_ist_utc(),
         last_login_at=utcnow(),
     )
     db.session.add(user)
@@ -252,6 +275,7 @@ def register_user():
     token = generate_auth_token(user)
     return jsonify({
         "user": serialize_user(user),
+        "credits": serialize_credits(user, settings),
         "token": token,
     }), 201
 
@@ -270,9 +294,14 @@ def login_user_route():
     if user is None or not verify_password(user.password, password):
         return jsonify({"error": "Invalid email or password."}), 401
 
+    if (getattr(user, "account_status", None) or "active").lower() != "active":
+        return jsonify({"error": "Your account is suspended. Please contact an administrator."}), 403
+
     if requested_role and (user.role or "").lower() != requested_role:
         return jsonify({"error": "Selected role does not match your account."}), 403
 
+    settings = get_system_settings()
+    sync_user_weekly_credits_if_due(user, settings=settings)
     user.last_login_at = utcnow()
     db.session.commit()
 
@@ -281,6 +310,7 @@ def login_user_route():
     avatar_url = resolve_image_url(user.profile_image_path)
     return jsonify({
         "user": serialize_user(user, profile_image_url=avatar_url),
+        "credits": serialize_credits(user, settings),
         "token": token,
     }), 200
 
@@ -316,8 +346,72 @@ def logout_user_route():
 @auth_required
 def get_me():
     user = g.current_user
+    settings = get_system_settings()
+    sync_user_weekly_credits_if_due(user, settings=settings)
     avatar_url = resolve_image_url(user.profile_image_path)
-    return jsonify({"user": serialize_user(user, profile_image_url=avatar_url)}), 200
+    return jsonify({
+        "user": serialize_user(user, profile_image_url=avatar_url),
+        "credits": serialize_credits(user, settings),
+    }), 200
+
+
+@api_bp.route("/credits", methods=["GET"])
+@auth_required
+def get_user_credits():
+    """Return authenticated user's Identification Credits status and recent ledger."""
+    user = g.current_user
+    settings = get_system_settings()
+    sync_user_weekly_credits_if_due(user, settings=settings)
+    recent_txs = (
+        CreditTransaction.query.filter_by(user_id=user.id)
+        .order_by(CreditTransaction.created_at.desc(), CreditTransaction.id.desc())
+        .limit(15)
+        .all()
+    )
+    return jsonify({
+        "credits": serialize_credits(user, settings),
+        "transactions": [
+            {
+                "id": tx.id,
+                "action": tx.action,
+                "service": tx.service,
+                "amount": tx.amount,
+                "source_bucket": tx.source_bucket,
+                "balance_after": tx.balance_after,
+                "status": tx.status,
+                "reason": tx.reason,
+                "created_at": tx.created_at.isoformat() if tx.created_at else None,
+            }
+            for tx in recent_txs
+        ],
+    }), 200
+
+
+@api_bp.route("/system/status", methods=["GET"])
+def get_system_status():
+    """Public endpoint returning maintenance flag and active system announcements."""
+    settings = get_system_settings()
+    active_announcements = (
+        Announcement.query.filter_by(is_active=True)
+        .order_by(Announcement.created_at.desc())
+        .limit(5)
+        .all()
+    )
+    return jsonify({
+        "maintenance_mode": bool(settings.maintenance_mode),
+        "maintenance_message": settings.maintenance_message,
+        "default_weekly_credits": int(settings.default_weekly_credits),
+        "announcements": [
+            {
+                "id": a.id,
+                "title": a.title,
+                "message": a.message,
+                "level": a.level,
+                "created_at": a.created_at.isoformat() if a.created_at else None,
+            }
+            for a in active_announcements
+        ],
+    }), 200
 
 
 @api_bp.route("/auth/profile-image", methods=["POST"])
@@ -1072,5 +1166,12 @@ def admin_delete_record(record_type, record_id):
         delete_image(record.image_path, local_root=current_app.static_folder)
 
     db.session.delete(record)
+    record_admin_audit(
+        admin_id=g.current_user.id,
+        action=f"record.delete.{record_type}",
+        target_type=record_type,
+        target_id=record_id,
+        commit=False,
+    )
     db.session.commit()
     return jsonify({"message": f"Deleted {record_type} #{record_id}."}), 200

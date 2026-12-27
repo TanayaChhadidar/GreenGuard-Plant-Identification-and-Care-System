@@ -70,13 +70,15 @@ def get_authenticated_user():
 
 
 def auth_required(view_func):
-    """Require a valid authenticated user (Bearer token or session cookie)."""
+    """Require a valid active authenticated user (Bearer token or session cookie)."""
 
     @wraps(view_func)
     def wrapped(*args, **kwargs):
         user = get_authenticated_user()
         if user is None:
             return jsonify({"error": "Authentication required. Please sign in."}), 401
+        if (getattr(user, "account_status", None) or "active").lower() != "active":
+            return jsonify({"error": "Your account is suspended. Please contact an administrator."}), 403
         g.current_user = user
         return view_func(*args, **kwargs)
 
@@ -84,13 +86,15 @@ def auth_required(view_func):
 
 
 def admin_required(view_func):
-    """Require an authenticated user with the 'admin' role."""
+    """Require an active authenticated user with the 'admin' role."""
 
     @wraps(view_func)
     def wrapped(*args, **kwargs):
         user = get_authenticated_user()
         if user is None:
             return jsonify({"error": "Authentication required. Please sign in."}), 401
+        if (getattr(user, "account_status", None) or "active").lower() != "active":
+            return jsonify({"error": "Your account is suspended. Please contact an administrator."}), 403
         if (user.role or "").lower() != "admin":
             return jsonify({"error": "Administrator access required."}), 403
         g.current_user = user
@@ -107,6 +111,10 @@ def serialize_user(user, profile_image_url=None):
         "email": user.email,
         "phone": user.phone,
         "role": user.role,
+        "account_status": (getattr(user, "account_status", None) or "active").lower(),
+        "weekly_credit_limit": getattr(user, "weekly_credit_limit", None),
+        "credits_remaining": max(0, int(getattr(user, "credits_remaining", 10) or 0)),
+        "bonus_credits": max(0, int(getattr(user, "bonus_credits", 0) or 0)),
         "profile_image_url": profile_image_url,
         "last_login_at": user.last_login_at.isoformat() if user.last_login_at else None,
         "created_at": user.created_at.isoformat() if user.created_at else None,

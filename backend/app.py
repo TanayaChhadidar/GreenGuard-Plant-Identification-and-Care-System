@@ -2,6 +2,7 @@ import base64
 import io
 import json
 import os
+import time
 from datetime import date
 
 import requests
@@ -43,8 +44,17 @@ if not os.environ.get("PYTEST_CURRENT_TEST"):
     _load_local_env(ENV_FILE)
 
 try:
+    from backend.admin_routes import admin_bp
     from backend.api_routes import api_bp, upsert_plant_species
     from backend.auth import auth_required, get_authenticated_user
+    from backend.credits import (
+        commit_credit_reservation,
+        get_system_settings,
+        record_api_usage,
+        release_credit_reservation,
+        reserve_credit,
+        serialize_credits,
+    )
     from backend.database import (
         build_database_uri,
         build_engine_options,
@@ -60,8 +70,17 @@ try:
         upload_image,
     )
 except ImportError:
+    from admin_routes import admin_bp
     from api_routes import api_bp, upsert_plant_species
     from auth import auth_required, get_authenticated_user
+    from credits import (
+        commit_credit_reservation,
+        get_system_settings,
+        record_api_usage,
+        release_credit_reservation,
+        reserve_credit,
+        serialize_credits,
+    )
     from database import (
         build_database_uri,
         build_engine_options,
@@ -128,6 +147,7 @@ CORS(
     allow_headers=["Content-Type", "Authorization", "Accept-Language"],
 )
 app.register_blueprint(api_bp)
+app.register_blueprint(admin_bp)
 
 # -----------------------------
 # DATABASE CONFIGURATION (Supabase PostgreSQL / Session Pooler)
@@ -155,11 +175,12 @@ except ImportError:
 
 
 def _init_database_tables():
-    """Create missing database tables and columns when running under WSGI/Gunicorn."""
+    """Create missing database tables, columns, and default settings when running under WSGI/Gunicorn."""
     with app.app_context():
         try:
             db.create_all()
             ensure_schema_columns(db)
+            get_system_settings()
         except Exception as exc:
             print(f"Warning: could not initialize database tables ({exc.__class__.__name__}).")
 
@@ -282,9 +303,97 @@ def _prepare_plantnet_image(image_bytes, filename, mimetype):
         ) from exc
 
 
+def _begin_metered_ai_request(current_user, service, endpoint, provider):
+    """Enforce maintenance mode, account status, and atomic 1-credit reservation."""
+    settings = get_system_settings()
+    is_admin = bool(current_user and (current_user.role or "").lower() == "admin")
+    if settings.maintenance_mode and not is_admin:
+        record_api_usage(
+            current_user.id if current_user else None,
+            endpoint,
+            provider,
+            503,
+            False,
+            False,
+            0,
+            settings.maintenance_message,
+        )
+        return None, (
+            jsonify({"error": settings.maintenance_message, "maintenance_mode": True}),
+            503,
+        )
+
+    if current_user is None:
+        return None, None
+
+    tx_id, err_code = reserve_credit(current_user.id, service)
+    if err_code == "suspended":
+        msg = "Your account is suspended. Please contact an administrator."
+        record_api_usage(current_user.id, endpoint, provider, 403, False, False, 0, msg)
+        return None, (jsonify({"error": msg}), 403)
+    if err_code == "exhausted":
+        refreshed = db.session.get(User, current_user.id)
+        credits_payload = serialize_credits(refreshed, settings)
+        msg = (
+            "You have 0 Identification Credits remaining. "
+            f"Next weekly reset: {credits_payload['next_reset_ist_label']}."
+        )
+        record_api_usage(current_user.id, endpoint, provider, 402, False, False, 0, msg)
+        return None, (jsonify({"error": msg, "credits": credits_payload}), 402)
+
+    return tx_id, None
+
+
+def _current_credits_payload(current_user):
+    """Return serialized Identification Credits for an authenticated user or None."""
+    if not current_user:
+        return None
+    refreshed = db.session.get(User, current_user.id)
+    return serialize_credits(refreshed) if refreshed else None
+
+
+def _fail_metered_ai_request(
+    current_user, tx_id, endpoint, provider, status_code, message, start_ts
+):
+    """Release reserved credit on failure, log telemetry, and build JSON error response."""
+    if tx_id:
+        release_credit_reservation(tx_id, reason=message)
+    latency_ms = int((time.monotonic() - start_ts) * 1000)
+    record_api_usage(
+        current_user.id if current_user else None,
+        endpoint,
+        provider,
+        status_code,
+        False,
+        False,
+        latency_ms,
+        message,
+    )
+    body = {"error": message}
+    credits_payload = _current_credits_payload(current_user)
+    if credits_payload is not None:
+        body["credits"] = credits_payload
+    return jsonify(body), status_code
+
+
 @app.route("/identify", methods=["POST"])
 def identify_plant():
     """Identify a plant species from an uploaded image via Pl@ntNet."""
+    current = get_authenticated_user()
+    settings = get_system_settings()
+    if settings.maintenance_mode and not (current and (current.role or "").lower() == "admin"):
+        record_api_usage(
+            current.id if current else None,
+            "/identify",
+            "plantnet",
+            503,
+            False,
+            False,
+            0,
+            settings.maintenance_message,
+        )
+        return jsonify({"error": settings.maintenance_message, "maintenance_mode": True}), 503
+
     if "plant_image" not in request.files:
         return jsonify({"error": "No image file provided"}), 400
 
@@ -306,6 +415,12 @@ def identify_plant():
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
+    tx_id, gate_error = _begin_metered_ai_request(current, "identify", "/identify", "plantnet")
+    if gate_error is not None:
+        return gate_error
+
+    start_ts = time.monotonic()
+    committed = False
     try:
         files = [("images", (filename, upload_bytes, mimetype))]
 
@@ -317,7 +432,9 @@ def identify_plant():
         )
 
         if response.status_code == 404:
-            return jsonify({"error": "No plant matches found"}), 404
+            return _fail_metered_ai_request(
+                current, tx_id, "/identify", "plantnet", 404, "No plant matches found", start_ts
+            )
 
         if response.status_code >= 400:
             err_msg = None
@@ -325,15 +442,24 @@ def identify_plant():
                 err_msg = (response.json() or {}).get("message")
             except ValueError:
                 err_msg = None
-            return jsonify({
-                "error": err_msg or f"PlantNet API returned HTTP {response.status_code}."
-            }), 400 if response.status_code < 500 else 502
+            status_out = 400 if response.status_code < 500 else 502
+            return _fail_metered_ai_request(
+                current,
+                tx_id,
+                "/identify",
+                "plantnet",
+                status_out,
+                err_msg or f"PlantNet API returned HTTP {response.status_code}.",
+                start_ts,
+            )
 
         api_data = response.json()
 
         results = api_data.get("results") or []
         if not results:
-            return jsonify({"error": "No plant matches found"}), 404
+            return _fail_metered_ai_request(
+                current, tx_id, "/identify", "plantnet", 404, "No plant matches found", start_ts
+            )
 
         plant_results = []
         for result in results[:3]:
@@ -353,7 +479,6 @@ def identify_plant():
                 "confidence": confidence,
             })
 
-        current = get_authenticated_user()
         stored_image_path = None
         try:
             stored_image_path = upload_image(
@@ -386,18 +511,50 @@ def identify_plant():
         db.session.add(scan)
         db.session.commit()
 
-        return jsonify({
+        if tx_id:
+            commit_credit_reservation(tx_id)
+            committed = True
+
+        latency_ms = int((time.monotonic() - start_ts) * 1000)
+        record_api_usage(
+            current.id if current else None,
+            "/identify",
+            "plantnet",
+            200,
+            True,
+            bool(tx_id and committed),
+            latency_ms,
+        )
+
+        payload_out = {
             "results": plant_results,
             "scan_id": scan.id,
             "plant_id": plant_record.id,
             "image_path": stored_image_path,
             "image_url": resolve_image_url(stored_image_path),
-        })
+        }
+        credits_payload = _current_credits_payload(current)
+        if credits_payload is not None:
+            payload_out["credits"] = credits_payload
+        return jsonify(payload_out)
 
     except requests.exceptions.RequestException as exc:
-        return jsonify({"error": f"PlantNet API request failed ({exc.__class__.__name__})."}), 502
+        return _fail_metered_ai_request(
+            current,
+            tx_id,
+            "/identify",
+            "plantnet",
+            502,
+            f"PlantNet API request failed ({exc.__class__.__name__}).",
+            start_ts,
+        )
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        return _fail_metered_ai_request(
+            current, tx_id, "/identify", "plantnet", 500, str(exc), start_ts
+        )
+    finally:
+        if tx_id and not committed:
+            release_credit_reservation(tx_id, reason="Plant identification aborted")
 
 
 # -----------------------------
@@ -417,6 +574,21 @@ def _extract_text(value, fallback=""):
 @app.route("/detect_disease", methods=["POST"])
 def detect_disease():
     """Analyze a plant or crop image for diseases via Kindwise Crop.health."""
+    current = get_authenticated_user()
+    settings = get_system_settings()
+    if settings.maintenance_mode and not (current and (current.role or "").lower() == "admin"):
+        record_api_usage(
+            current.id if current else None,
+            "/detect_disease",
+            "kindwise",
+            503,
+            False,
+            False,
+            0,
+            settings.maintenance_message,
+        )
+        return jsonify({"error": settings.maintenance_message, "maintenance_mode": True}), 503
+
     uploaded_files = request.files.getlist("image") or request.files.getlist("plant_image")
     if not uploaded_files:
         return jsonify({"error": "No image file provided"}), 400
@@ -435,6 +607,12 @@ def detect_disease():
     if not encoded_images:
         return jsonify({"error": "Uploaded image is empty"}), 400
 
+    tx_id, gate_error = _begin_metered_ai_request(
+        current, "disease", "/detect_disease", "kindwise"
+    )
+    if gate_error is not None:
+        return gate_error
+
     api_key, crop_health_url = _get_crop_health_config()
     lang = (request.form.get("lang") or "en").strip() or "en"
     params = {
@@ -449,6 +627,8 @@ def detect_disease():
     if api_key:
         headers["Api-Key"] = api_key
 
+    start_ts = time.monotonic()
+    committed = False
     try:
         response = requests.post(
             crop_health_url,
@@ -460,12 +640,18 @@ def detect_disease():
 
         if response.status_code in (400, 401, 402, 403, 429):
             if response.status_code in (402, 429):
-                return jsonify({
-                    "error": (
+                return _fail_metered_ai_request(
+                    current,
+                    tx_id,
+                    "/detect_disease",
+                    "kindwise",
+                    response.status_code,
+                    (
                         "Kindwise free trial daily limit reached for this IP. "
                         "Try again later or set CROP_HEALTH_API_KEY."
-                    )
-                }), response.status_code
+                    ),
+                    start_ts,
+                )
             err_msg = f"Kindwise API returned HTTP {response.status_code}."
             try:
                 err_data = response.json()
@@ -478,7 +664,9 @@ def detect_disease():
             except Exception:
                 if response.text:
                     err_msg = response.text[:250]
-            return jsonify({"error": err_msg}), response.status_code
+            return _fail_metered_ai_request(
+                current, tx_id, "/detect_disease", "kindwise", response.status_code, err_msg, start_ts
+            )
 
         response.raise_for_status()
         api_data = response.json()
@@ -486,7 +674,15 @@ def detect_disease():
         result = api_data.get("result") or {}
         is_plant_info = result.get("is_plant") or {}
         if is_plant_info.get("binary") is False:
-            return jsonify({"error": "No plant or crop was detected in the image."}), 400
+            return _fail_metered_ai_request(
+                current,
+                tx_id,
+                "/detect_disease",
+                "kindwise",
+                400,
+                "No plant or crop was detected in the image.",
+                start_ts,
+            )
 
         crop_suggestions = ((result.get("crop") or {}).get("suggestions")) or []
         detected_crops = [c.get("name") for c in crop_suggestions[:3] if c.get("name")]
@@ -560,7 +756,6 @@ def detect_disease():
                 "images": ref_images,
             })
 
-        current = get_authenticated_user()
         stored_image_path = None
         if primary_bytes:
             try:
@@ -609,7 +804,22 @@ def detect_disease():
             db.session.commit()
             diagnosis_id = diag_record.id
 
-        return jsonify({
+        if tx_id:
+            commit_credit_reservation(tx_id)
+            committed = True
+
+        latency_ms = int((time.monotonic() - start_ts) * 1000)
+        record_api_usage(
+            current.id if current else None,
+            "/detect_disease",
+            "kindwise",
+            200,
+            True,
+            bool(tx_id and committed),
+            latency_ms,
+        )
+
+        payload_out = {
             "crop_health": crop_health,
             "crops": detected_crops,
             "access_token": api_data.get("access_token") or "",
@@ -617,12 +827,29 @@ def detect_disease():
             "diagnosis_id": diagnosis_id,
             "image_path": stored_image_path,
             "image_url": resolve_image_url(stored_image_path),
-        })
+        }
+        credits_payload = _current_credits_payload(current)
+        if credits_payload is not None:
+            payload_out["credits"] = credits_payload
+        return jsonify(payload_out)
 
     except requests.exceptions.RequestException as exc:
-        return jsonify({"error": f"Kindwise Disease API request failed: {exc}"}), 502
+        return _fail_metered_ai_request(
+            current,
+            tx_id,
+            "/detect_disease",
+            "kindwise",
+            502,
+            f"Kindwise Disease API request failed: {exc}",
+            start_ts,
+        )
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        return _fail_metered_ai_request(
+            current, tx_id, "/detect_disease", "kindwise", 500, str(exc), start_ts
+        )
+    finally:
+        if tx_id and not committed:
+            release_credit_reservation(tx_id, reason="Disease diagnosis aborted")
 
 
 # -----------------------------
