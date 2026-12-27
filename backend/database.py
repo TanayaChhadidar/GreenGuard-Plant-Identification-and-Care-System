@@ -162,6 +162,11 @@ def ensure_schema_columns(db):
         "users": [
             ("phone", "VARCHAR(30)"),
             ("role", "VARCHAR(30) NOT NULL DEFAULT 'user'"),
+            ("account_status", "VARCHAR(20) NOT NULL DEFAULT 'active'"),
+            ("weekly_credit_limit", "INTEGER"),
+            ("credits_remaining", "INTEGER NOT NULL DEFAULT 10"),
+            ("bonus_credits", "INTEGER NOT NULL DEFAULT 0"),
+            ("next_credit_reset_at", ts_type),
             ("profile_image_path", "TEXT"),
             ("last_login_at", ts_type),
             (
@@ -181,6 +186,13 @@ def ensure_schema_columns(db):
             ("causes", "TEXT"),
             ("is_saved", bool_type),
             ("saved_at", ts_type),
+        ],
+        "contact_messages": [
+            ("admin_notes", "TEXT"),
+            (
+                "updated_at",
+                f"{ts_type} NOT NULL DEFAULT CURRENT_TIMESTAMP",
+            ),
         ],
     }
 

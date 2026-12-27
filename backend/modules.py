@@ -15,6 +15,10 @@ class User(db.Model, UserMixin):
     """Registered application user account."""
 
     __tablename__ = "users"
+    __table_args__ = (
+        db.CheckConstraint("credits_remaining >= 0", name="ck_users_credits_non_negative"),
+        db.CheckConstraint("bonus_credits >= 0", name="ck_users_bonus_non_negative"),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), nullable=False)
@@ -22,6 +26,11 @@ class User(db.Model, UserMixin):
     phone = db.Column(db.String(30))
     password = db.Column(db.String(255), nullable=False)
     role = db.Column(db.String(30), nullable=False, default="user", index=True)
+    account_status = db.Column(db.String(20), nullable=False, default="active", index=True)
+    weekly_credit_limit = db.Column(db.Integer, nullable=True)
+    credits_remaining = db.Column(db.Integer, nullable=False, default=10)
+    bonus_credits = db.Column(db.Integer, nullable=False, default=0)
+    next_credit_reset_at = db.Column(db.DateTime(timezone=True))
     profile_image_path = db.Column(db.Text)
     last_login_at = db.Column(db.DateTime(timezone=True))
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
@@ -46,6 +55,13 @@ class User(db.Model, UserMixin):
     )
     contact_messages = db.relationship(
         "ContactMessage", back_populates="user", passive_deletes=True
+    )
+    credit_transactions = db.relationship(
+        "CreditTransaction",
+        foreign_keys="CreditTransaction.user_id",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
 
 
@@ -258,6 +274,113 @@ class ContactMessage(db.Model):
     topic = db.Column(db.String(80))
     message = db.Column(db.Text, nullable=False)
     status = db.Column(db.String(20), nullable=False, default="New")
+    admin_notes = db.Column(db.Text)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, index=True)
+    updated_at = db.Column(
+        db.DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
 
     user = db.relationship("User", back_populates="contact_messages")
+
+
+class SystemSettings(db.Model):
+    """Global system configuration including default weekly credits and maintenance mode."""
+
+    __tablename__ = "system_settings"
+
+    id = db.Column(db.Integer, primary_key=True)
+    default_weekly_credits = db.Column(db.Integer, nullable=False, default=10)
+    maintenance_mode = db.Column(db.Boolean, nullable=False, default=False)
+    maintenance_message = db.Column(
+        db.Text,
+        nullable=False,
+        default="GreenGuard is undergoing scheduled maintenance. Please check back shortly.",
+    )
+    updated_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    updated_at = db.Column(
+        db.DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+
+class CreditTransaction(db.Model):
+    """Ledger of Identification Credit reservations, deductions, releases, resets, and admin edits."""
+
+    __tablename__ = "credit_transactions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    admin_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    action = db.Column(db.String(30), nullable=False, index=True)
+    service = db.Column(db.String(30), nullable=False, default="system")
+    amount = db.Column(db.Integer, nullable=False)
+    source_bucket = db.Column(db.String(20), nullable=False, default="base")
+    balance_after = db.Column(db.Integer, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="completed", index=True)
+    reservation_key = db.Column(db.String(64), unique=True, nullable=True)
+    reason = db.Column(db.Text)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, index=True)
+
+    user = db.relationship(
+        "User", foreign_keys=[user_id], back_populates="credit_transactions"
+    )
+    admin = db.relationship("User", foreign_keys=[admin_id])
+
+
+class ApiUsageLog(db.Model):
+    """Telemetry log for external plant identification and disease diagnosis API calls."""
+
+    __tablename__ = "api_usage_logs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    endpoint = db.Column(db.String(50), nullable=False, index=True)
+    provider = db.Column(db.String(40), nullable=False)
+    http_status = db.Column(db.Integer, nullable=False)
+    success = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    credit_deducted = db.Column(db.Boolean, nullable=False, default=False)
+    latency_ms = db.Column(db.Integer)
+    error_message = db.Column(db.Text)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, index=True)
+
+
+class Announcement(db.Model):
+    """Admin-published system announcements displayed to users."""
+
+    __tablename__ = "announcements"
+
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(160), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    level = db.Column(db.String(20), nullable=False, default="info")
+    is_active = db.Column(db.Boolean, nullable=False, default=True, index=True)
+    created_by = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, index=True)
+    updated_at = db.Column(
+        db.DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+
+class AdminAuditLog(db.Model):
+    """Immutable audit trail of all administrative mutations."""
+
+    __tablename__ = "admin_audit_logs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    admin_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    action = db.Column(db.String(80), nullable=False, index=True)
+    target_type = db.Column(db.String(50), nullable=False)
+    target_id = db.Column(db.String(64))
+    details = db.Column(db.Text)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, index=True)
+
+    admin = db.relationship("User", foreign_keys=[admin_id])

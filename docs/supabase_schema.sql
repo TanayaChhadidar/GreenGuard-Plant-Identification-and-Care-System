@@ -14,8 +14,15 @@ CREATE TABLE IF NOT EXISTS users (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Idempotent upgrade path if users existed before adding phone
+-- Idempotent upgrade path if users existed before adding phone, credits, and status
 ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(30);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS account_status VARCHAR(20) NOT NULL DEFAULT 'active';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS weekly_credit_limit INTEGER;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS credits_remaining INTEGER NOT NULL DEFAULT 10;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bonus_credits INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS next_credit_reset_at TIMESTAMPTZ;
+
+CREATE INDEX IF NOT EXISTS ix_users_account_status ON users (account_status);
 
 CREATE INDEX IF NOT EXISTS ix_users_email ON users (email);
 CREATE INDEX IF NOT EXISTS ix_users_role ON users (role);
@@ -177,8 +184,90 @@ CREATE TABLE IF NOT EXISTS contact_messages (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE contact_messages ADD COLUMN IF NOT EXISTS admin_notes TEXT;
+ALTER TABLE contact_messages ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
 CREATE INDEX IF NOT EXISTS ix_contact_messages_email ON contact_messages (email);
 CREATE INDEX IF NOT EXISTS ix_contact_messages_created_at ON contact_messages (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS system_settings (
+    id INTEGER PRIMARY KEY,
+    default_weekly_credits INTEGER NOT NULL DEFAULT 10,
+    maintenance_mode BOOLEAN NOT NULL DEFAULT FALSE,
+    maintenance_message TEXT NOT NULL DEFAULT 'GreenGuard is undergoing scheduled maintenance. Please check back shortly.',
+    updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO system_settings (id, default_weekly_credits, maintenance_mode)
+VALUES (1, 10, FALSE)
+ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS credit_transactions (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    admin_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    action VARCHAR(30) NOT NULL,
+    service VARCHAR(30) NOT NULL DEFAULT 'system',
+    amount INTEGER NOT NULL,
+    source_bucket VARCHAR(20) NOT NULL DEFAULT 'base',
+    balance_after INTEGER NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'completed',
+    reservation_key VARCHAR(64) UNIQUE,
+    reason TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS ix_credit_transactions_user_id ON credit_transactions (user_id);
+CREATE INDEX IF NOT EXISTS ix_credit_transactions_action ON credit_transactions (action);
+CREATE INDEX IF NOT EXISTS ix_credit_transactions_status ON credit_transactions (status);
+CREATE INDEX IF NOT EXISTS ix_credit_transactions_created_at ON credit_transactions (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS api_usage_logs (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    endpoint VARCHAR(50) NOT NULL,
+    provider VARCHAR(40) NOT NULL,
+    http_status INTEGER NOT NULL,
+    success BOOLEAN NOT NULL DEFAULT FALSE,
+    credit_deducted BOOLEAN NOT NULL DEFAULT FALSE,
+    latency_ms INTEGER,
+    error_message TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS ix_api_usage_logs_user_id ON api_usage_logs (user_id);
+CREATE INDEX IF NOT EXISTS ix_api_usage_logs_endpoint ON api_usage_logs (endpoint);
+CREATE INDEX IF NOT EXISTS ix_api_usage_logs_success ON api_usage_logs (success);
+CREATE INDEX IF NOT EXISTS ix_api_usage_logs_created_at ON api_usage_logs (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS announcements (
+    id SERIAL PRIMARY KEY,
+    title VARCHAR(160) NOT NULL,
+    message TEXT NOT NULL,
+    level VARCHAR(20) NOT NULL DEFAULT 'info',
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS ix_announcements_is_active ON announcements (is_active);
+CREATE INDEX IF NOT EXISTS ix_announcements_created_at ON announcements (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+    id SERIAL PRIMARY KEY,
+    admin_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    action VARCHAR(80) NOT NULL,
+    target_type VARCHAR(50) NOT NULL,
+    target_id VARCHAR(64),
+    details TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS ix_admin_audit_logs_admin_id ON admin_audit_logs (admin_id);
+CREATE INDEX IF NOT EXISTS ix_admin_audit_logs_action ON admin_audit_logs (action);
+CREATE INDEX IF NOT EXISTS ix_admin_audit_logs_created_at ON admin_audit_logs (created_at DESC);
 
 -- Application table Row-Level Security (Flask backend connects as postgres / service_role)
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
@@ -189,6 +278,114 @@ ALTER TABLE public.saved_plants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.disease_diagnosis ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.reminders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.contact_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.system_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.credit_transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.api_usage_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.admin_audit_logs ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "service_role_all_system_settings" ON public.system_settings;
+CREATE POLICY "service_role_all_system_settings" ON public.system_settings FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "service_role_all_credit_transactions" ON public.credit_transactions;
+CREATE POLICY "service_role_all_credit_transactions" ON public.credit_transactions FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "service_role_all_api_usage_logs" ON public.api_usage_logs;
+CREATE POLICY "service_role_all_api_usage_logs" ON public.api_usage_logs FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "service_role_all_announcements" ON public.announcements;
+CREATE POLICY "service_role_all_announcements" ON public.announcements FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "service_role_all_admin_audit_logs" ON public.admin_audit_logs;
+CREATE POLICY "service_role_all_admin_audit_logs" ON public.admin_audit_logs FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+-- Weekly Identification Credits Reset Function & Supabase pg_cron Schedule
+-- Resets every Monday at 12:00 AM IST (Asia/Kolkata = UTC+05:30, i.e. Sunday 18:30 UTC)
+CREATE OR REPLACE FUNCTION public.next_monday_ist_utc(reference_ts TIMESTAMPTZ DEFAULT NOW())
+RETURNS TIMESTAMPTZ
+LANGUAGE sql
+STABLE
+AS $$
+    SELECT (
+        (
+            date_trunc('week', reference_ts AT TIME ZONE 'Asia/Kolkata')
+            + INTERVAL '7 days'
+        ) AT TIME ZONE 'Asia/Kolkata'
+    );
+$$;
+
+CREATE OR REPLACE FUNCTION public.reset_weekly_identification_credits()
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_default_limit INTEGER := 10;
+    v_next_reset TIMESTAMPTZ;
+    v_updated INTEGER := 0;
+    rec RECORD;
+    v_target_limit INTEGER;
+BEGIN
+    SELECT COALESCE(default_weekly_credits, 10)
+    INTO v_default_limit
+    FROM public.system_settings
+    WHERE id = 1;
+
+    v_next_reset := public.next_monday_ist_utc(NOW());
+
+    FOR rec IN
+        SELECT id, weekly_credit_limit, credits_remaining, bonus_credits
+        FROM public.users
+    LOOP
+        v_target_limit := COALESCE(rec.weekly_credit_limit, v_default_limit);
+        UPDATE public.users
+        SET credits_remaining = v_target_limit,
+            bonus_credits = 0,
+            next_credit_reset_at = v_next_reset,
+            updated_at = NOW()
+        WHERE id = rec.id;
+
+        INSERT INTO public.credit_transactions (
+            user_id, action, service, amount, source_bucket,
+            balance_after, status, reason, created_at
+        )
+        VALUES (
+            rec.id,
+            'weekly_reset',
+            'system',
+            v_target_limit - COALESCE(rec.credits_remaining, 0),
+            'base',
+            v_target_limit,
+            'completed',
+            'Scheduled Monday 12:00 AM IST weekly reset (unused and bonus credits expired)',
+            NOW()
+        );
+        v_updated := v_updated + 1;
+    END LOOP;
+
+    RETURN v_updated;
+END;
+$$;
+
+-- Schedule via pg_cron if pg_cron extension is enabled in Supabase (Dashboard -> Database -> Extensions)
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+        PERFORM cron.unschedule(jobid)
+        FROM cron.job
+        WHERE jobname = 'greenguard-weekly-credits-reset';
+
+        PERFORM cron.schedule(
+            'greenguard-weekly-credits-reset',
+            '30 18 * * 0',
+            'SELECT public.reset_weekly_identification_credits();'
+        );
+    END IF;
+EXCEPTION
+    WHEN insufficient_privilege OR undefined_table THEN
+        RAISE NOTICE 'Skipped pg_cron schedule: enable pg_cron extension and run cron.schedule for 30 18 * * 0 manually if needed.';
+END $$;
 
 DROP POLICY IF EXISTS "service_role_all_users" ON public.users;
 CREATE POLICY "service_role_all_users" ON public.users FOR ALL TO service_role USING (true) WITH CHECK (true);
