@@ -1,78 +1,35 @@
 /**
- * Plant World (GreenGuard) — Admin Panel Logic
- * Fetches real PostgreSQL records from /api/admin/overview for Dashboard,
- * handles view switching across Admin Panel sections (My Garden, Plant
- * Identifier, Disease Detection, Reminders), and inspects backend endpoints.
+ * Plant World (GreenGuard) — Admin Operations & Analytics Controller
+ * Powers dynamic Dashboard KPIs + SVG charts, Identification Credit management,
+ * User activation/suspension, Species/Disease/Care CRUD, History & API monitoring,
+ * Feedback & Announcements, System Settings, Audit Logs, and CSV Exports.
  */
 
 (function () {
   'use strict';
 
-  const CURRENT_USER_KEY = 'plantWorld_currentUser';
   const apiConfig = window.PLANT_WORLD_API;
-  const SAVED_PLANTS_KEY = 'plantWorld_savedPlants';
-  const IDENTIFIED_RESULTS_KEY = 'plantWorld_identifiedResults';
-  const REMINDERS_KEY = 'plantWorld_careReminders';
-
-  const API_BASE =
-    typeof window.PLANT_WORLD_API_BASE === 'string'
-      ? window.PLANT_WORLD_API_BASE.replace(/\/+$/, '')
-      : '';
-
-  // Dashboard elements
+  const adminToastBanner = document.getElementById('adminToastBanner');
   const adminWelcomeTitle = document.getElementById('adminWelcomeTitle');
-  const totalRecordsValue = document.getElementById('totalRecordsValue');
-  const uniqueUsersValue = document.getElementById('uniqueUsersValue');
-  const adminLoginsValue = document.getElementById('adminLoginsValue');
-  const recordsPill = document.getElementById('recordsPill');
-  const activityTableBody = document.getElementById('activityTableBody');
-  const tableFooterNote = document.getElementById('tableFooterNote');
   const adminLogoutBtn = document.getElementById('adminLogoutBtn');
+  const adminSidebar = document.getElementById('adminSidebar');
+  const adminSidebarToggle = document.getElementById('adminSidebarToggle');
 
-  // Navigation & View containers
   const navLinks = Array.from(document.querySelectorAll('.admin-nav__item[data-admin-view]'));
   const viewSections = Array.from(document.querySelectorAll('.admin-view[data-view]'));
 
-  // Garden view elements
-  const refreshGardenBtn = document.getElementById('refreshGardenBtn');
-  const gardenTotalValue = document.getElementById('gardenTotalValue');
-  const gardenFamiliesValue = document.getElementById('gardenFamiliesValue');
-  const gardenAvgConfValue = document.getElementById('gardenAvgConfValue');
-  const gardenSourceBadge = document.getElementById('gardenSourceBadge');
-  const gardenRecordsPill = document.getElementById('gardenRecordsPill');
-  const gardenTableBody = document.getElementById('gardenTableBody');
-  const gardenFooterNote = document.getElementById('gardenFooterNote');
+  let activeView = 'dashboard';
+  let confirmCallback = null;
 
-  // Identifier view elements
-  const refreshIdentifierBtn = document.getElementById('refreshIdentifierBtn');
-  const identifierHealthValue = document.getElementById('identifierHealthValue');
-  const identifierMatchesValue = document.getElementById('identifierMatchesValue');
-  const identifierTopScoreValue = document.getElementById('identifierTopScoreValue');
-  const identifierTableBody = document.getElementById('identifierTableBody');
-  const identifierFooterNote = document.getElementById('identifierFooterNote');
-
-  // Disease view elements
-  const refreshDiseaseBtn = document.getElementById('refreshDiseaseBtn');
-  const diseaseHealthValue = document.getElementById('diseaseHealthValue');
-  const diseaseTableBody = document.getElementById('diseaseTableBody');
-  const diseaseFooterNote = document.getElementById('diseaseFooterNote');
-
-  // Reminders view elements
-  const triggerRemindersBtn = document.getElementById('triggerRemindersBtn');
-  const remindersTotalValue = document.getElementById('remindersTotalValue');
-  const remindersPendingValue = document.getElementById('remindersPendingValue');
-  const remindersDoneValue = document.getElementById('remindersDoneValue');
-  const remindersPill = document.getElementById('remindersPill');
-  const remindersTableBody = document.getElementById('remindersTableBody');
-  const remindersFooterNote = document.getElementById('remindersFooterNote');
-
-  function readStorage(key, fallback) {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch (_) {
-      return fallback;
+  function showToast(type, message) {
+    if (!adminToastBanner) return;
+    if (!message) {
+      adminToastBanner.className = 'status-banner admin-toast';
+      adminToastBanner.textContent = '';
+      return;
     }
+    adminToastBanner.className = 'status-banner admin-toast is-visible status-banner--' + type;
+    adminToastBanner.textContent = message;
   }
 
   function formatTimestamp(isoText) {
@@ -87,34 +44,22 @@
     return yyyy + '-' + mm + '-' + dd + ' ' + hh + ':' + min;
   }
 
-  function renderDashboardEmptyRow(message) {
-    if (!activityTableBody) return;
-    activityTableBody.innerHTML = '';
-    const tr = document.createElement('tr');
-    const td = document.createElement('td');
-    td.colSpan = 4;
-    td.textContent = message;
-    td.style.textAlign = 'center';
-    td.style.padding = '20px';
-    tr.appendChild(td);
-    activityTableBody.appendChild(tr);
-  }
-
   function createCell(text, className) {
     const td = document.createElement('td');
     if (className) td.className = className;
-    td.textContent = text;
+    td.textContent = text == null || text === '' ? '—' : String(text);
     return td;
   }
 
-  function createPill(text, pillClass) {
+  function createPill(text, className) {
     const span = document.createElement('span');
-    span.className = pillClass;
+    span.className = className;
     span.textContent = text;
     return span;
   }
 
   function renderEmptyRow(tbody, colSpan, message) {
+    if (!tbody) return;
     tbody.innerHTML = '';
     const tr = document.createElement('tr');
     const td = document.createElement('td');
@@ -125,561 +70,1281 @@
     tbody.appendChild(tr);
   }
 
-  async function fetchJsonWithTimeout(path, timeoutMs) {
-    const controller = new AbortController();
-    const timer = setTimeout(function () {
-      controller.abort();
-    }, timeoutMs || 4500);
-    try {
-      const url = API_BASE ? API_BASE + path : path;
-      const response = await fetch(url, { signal: controller.signal });
-      if (!response.ok) {
-        throw new Error('HTTP ' + response.status);
-      }
-      return await response.json();
-    } finally {
-      clearTimeout(timer);
+  async function apiJson(path, options) {
+    if (!apiConfig || !apiConfig.getToken()) {
+      throw new Error('Please sign in as an Administrator.');
     }
+    const res = await apiConfig.authFetch(path, options);
+    const data = await res.json().catch(function () {
+      return {};
+    });
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(data.error || 'Administrator privileges required.');
+    }
+    if (!res.ok) {
+      throw new Error(data.error || 'Request failed (HTTP ' + res.status + ').');
+    }
+    return data;
   }
 
-  function formatConfidence(val) {
-    if (val === null || val === undefined || val === '') return '—';
-    const num = Number(val);
-    if (Number.isNaN(num)) return String(val);
-    const pct = num <= 1 ? num * 100 : num;
-    return pct.toFixed(1) + '%';
+  function openConfirm(title, message, proceedLabel, onProceed) {
+    const modal = document.getElementById('adminConfirmModal');
+    const titleEl = document.getElementById('confirmModalTitle');
+    const msgEl = document.getElementById('confirmModalMessage');
+    const proceedBtn = document.getElementById('confirmModalProceedBtn');
+    if (!modal) return;
+    if (titleEl) titleEl.textContent = title || 'Confirm Action';
+    if (msgEl) msgEl.textContent = message || 'Are you sure?';
+    if (proceedBtn) proceedBtn.textContent = proceedLabel || 'Confirm';
+    confirmCallback = onProceed;
+    modal.hidden = false;
   }
 
-  // ---------------------------------------------------------------------------
-  // 1. Dashboard View (Live /api/admin/overview)
-  // ---------------------------------------------------------------------------
-  async function loadAdminOverview() {
-    const currentUser = readStorage(CURRENT_USER_KEY, null);
-    if (
-      adminWelcomeTitle &&
-      currentUser &&
-      currentUser.name &&
-      String(currentUser.role).toLowerCase() === 'admin'
-    ) {
-      adminWelcomeTitle.textContent = 'Welcome, ' + currentUser.name;
-    }
-
-    if (!(apiConfig && apiConfig.getToken())) {
-      renderDashboardEmptyRow('Please sign in with an Administrator account to load live records.');
-      if (recordsPill) recordsPill.textContent = 'Sign in required';
-      return;
-    }
-
-    try {
-      const response = await apiConfig.authFetch('/api/admin/overview');
-      if (response.status === 401 || response.status === 403) {
-        renderDashboardEmptyRow('Administrator privileges required to view system records.');
-        if (recordsPill) recordsPill.textContent = 'Access denied';
-        return;
-      }
-
-      if (!response.ok) {
-        throw new Error('Failed to load admin overview.');
-      }
-
-      const data = await response.json();
-      const counts = data.counts || {};
-      const users = Array.isArray(data.users) ? data.users : [];
-
-      const totalActivity =
-        (counts.scanned_plants || 0) + (counts.diagnoses || 0) + (counts.reminders || 0);
-
-      if (totalRecordsValue) totalRecordsValue.textContent = String(totalActivity);
-      if (uniqueUsersValue) uniqueUsersValue.textContent = String(counts.users || users.length);
-      if (adminLoginsValue) adminLoginsValue.textContent = String(counts.admin_users || 0);
-
-      if (recordsPill) {
-        recordsPill.textContent =
-          (counts.users || users.length) +
-          ' users · ' +
-          (counts.scanned_plants || 0) +
-          ' scans · ' +
-          (counts.diagnoses || 0) +
-          ' diagnoses · ' +
-          (counts.reminders || 0) +
-          ' reminders';
-      }
-
-      if (tableFooterNote) {
-        tableFooterNote.textContent =
-          'Showing ' +
-          users.length +
-          ' registered user(s) from Supabase PostgreSQL (' +
-          (counts.saved_plants || 0) +
-          ' saved garden plants, ' +
-          (counts.contact_messages || 0) +
-          ' messages).';
-      }
-
-      if (!activityTableBody) return;
-      activityTableBody.innerHTML = '';
-
-      if (users.length === 0) {
-        renderDashboardEmptyRow('No registered users found.');
-        return;
-      }
-
-      users.forEach(function (user) {
-        const tr = document.createElement('tr');
-
-        const idTd = document.createElement('td');
-        idTd.className = 'activity-table__id';
-        idTd.textContent = String(user.id);
-
-        const nameTd = document.createElement('td');
-        nameTd.className = 'activity-table__name';
-        nameTd.textContent = user.name + ' (' + user.email + ')';
-
-        const roleTd = document.createElement('td');
-        const rolePill = document.createElement('span');
-        const roleKey =
-          user.role === 'admin' || user.role === 'botanist' ? user.role : 'user';
-        rolePill.className = 'role-pill role-pill--' + roleKey;
-        rolePill.textContent = user.role;
-        roleTd.appendChild(rolePill);
-
-        const timeTd = document.createElement('td');
-        timeTd.className = 'activity-table__time';
-        timeTd.textContent = formatTimestamp(user.last_login_at || user.created_at);
-
-        tr.appendChild(idTd);
-        tr.appendChild(nameTd);
-        tr.appendChild(roleTd);
-        tr.appendChild(timeTd);
-        activityTableBody.appendChild(tr);
-      });
-    } catch (_) {
-      renderDashboardEmptyRow('Could not reach the backend API to load admin records.');
-    }
+  function closeConfirm() {
+    const modal = document.getElementById('adminConfirmModal');
+    if (modal) modal.hidden = true;
+    confirmCallback = null;
   }
 
-  // ---------------------------------------------------------------------------
-  // 2. My Garden Backend View
-  // ---------------------------------------------------------------------------
-  async function loadGardenView() {
-    if (gardenSourceBadge) {
-      gardenSourceBadge.className = 'status-pill status-pill--local';
-      gardenSourceBadge.textContent = 'Checking...';
-    }
-
-    let backendPlants = [];
-    let backendOnline = false;
-
-    try {
-      const data = await fetchJsonWithTimeout('/plants', 4500);
-      if (Array.isArray(data)) {
-        backendPlants = data.map(function (p, idx) {
-          return {
-            id: p.id || idx + 1,
-            commonName: p.common_name || p.commonName || 'Unknown Plant',
-            scientificName: p.scientific_name || p.scientificName || '—',
-            family: p.family || '—',
-            confidence: p.confidence,
-            source: 'Backend DB'
-          };
-        });
-        backendOnline = true;
+  const confirmCancelBtn = document.getElementById('confirmModalCancelBtn');
+  const confirmProceedBtn = document.getElementById('confirmModalProceedBtn');
+  if (confirmCancelBtn) confirmCancelBtn.addEventListener('click', closeConfirm);
+  if (confirmProceedBtn) {
+    confirmProceedBtn.addEventListener('click', async function () {
+      const fn = confirmCallback;
+      closeConfirm();
+      if (typeof fn === 'function') {
+        await fn();
       }
-    } catch (_) {
-      backendOnline = false;
-    }
-
-    const localSaved = readStorage(SAVED_PLANTS_KEY, []);
-    const localPlants = Array.isArray(localSaved)
-      ? localSaved.map(function (p, idx) {
-          return {
-            id: p.id || 'L-' + (idx + 1),
-            commonName: p.commonName || p.common_name || 'Saved Plant',
-            scientificName: p.scientificName || p.scientific_name || '—',
-            family: p.family || '—',
-            confidence: p.confidence ?? p.score,
-            source: 'Local Storage'
-          };
-        })
-      : [];
-
-    const combined = backendOnline && backendPlants.length > 0 ? backendPlants : localPlants;
-
-    if (gardenSourceBadge) {
-      gardenSourceBadge.className = backendOnline
-        ? 'status-pill status-pill--online'
-        : 'status-pill status-pill--local';
-      gardenSourceBadge.textContent = backendOnline ? 'Backend /plants Online' : 'Local Fallback';
-    }
-
-    const total = combined.length;
-    const families = new Set(
-      combined
-        .map(function (p) {
-          return String(p.family || '').trim();
-        })
-        .filter(function (f) {
-          return f && f !== '—';
-        })
-    ).size;
-
-    const scores = combined
-      .map(function (p) {
-        const n = Number(p.confidence);
-        if (Number.isNaN(n)) return null;
-        return n <= 1 ? n * 100 : n;
-      })
-      .filter(function (n) {
-        return n !== null;
-      });
-
-    const avgConf =
-      scores.length > 0
-        ? (
-            scores.reduce(function (sum, v) {
-              return sum + v;
-            }, 0) / scores.length
-          ).toFixed(1) + '%'
-        : '—';
-
-    if (gardenTotalValue) gardenTotalValue.textContent = String(total);
-    if (gardenFamiliesValue) gardenFamiliesValue.textContent = String(families);
-    if (gardenAvgConfValue) gardenAvgConfValue.textContent = avgConf;
-    if (gardenRecordsPill) {
-      gardenRecordsPill.textContent = total + (total === 1 ? ' record' : ' records');
-    }
-
-    if (gardenFooterNote) {
-      gardenFooterNote.textContent = backendOnline
-        ? 'Connected to ' + (API_BASE || window.location.origin) + '/plants'
-        : 'Backend offline — showing localStorage (plantWorld_savedPlants)';
-    }
-
-    if (!gardenTableBody) return;
-    if (combined.length === 0) {
-      renderEmptyRow(gardenTableBody, 6, 'No saved plants found in backend database or local storage.');
-      return;
-    }
-
-    gardenTableBody.innerHTML = '';
-    combined.forEach(function (plant) {
-      const tr = document.createElement('tr');
-      tr.appendChild(createCell(String(plant.id), 'activity-table__id'));
-      tr.appendChild(createCell(plant.commonName, 'activity-table__name'));
-      tr.appendChild(createCell(plant.scientificName));
-      tr.appendChild(createCell(plant.family));
-      tr.appendChild(createCell(formatConfidence(plant.confidence), 'activity-table__time'));
-
-      const srcTd = document.createElement('td');
-      const pillCls =
-        plant.source === 'Backend DB'
-          ? 'status-pill status-pill--online'
-          : 'status-pill status-pill--local';
-      srcTd.appendChild(createPill(plant.source, pillCls));
-      tr.appendChild(srcTd);
-
-      gardenTableBody.appendChild(tr);
     });
   }
 
   // ---------------------------------------------------------------------------
-  // 3. Plant Identifier Backend View
+  // SVG Charts
   // ---------------------------------------------------------------------------
-  async function loadIdentifierView() {
-    if (identifierHealthValue) identifierHealthValue.textContent = 'Checking...';
+  function renderWeeklyCreditsChart(daily, totalUsed) {
+    const container = document.getElementById('weeklyCreditsChart');
+    const pill = document.getElementById('weeklyChartTotalPill');
+    if (pill) pill.textContent = totalUsed + ' used';
+    if (!container) return;
+    container.innerHTML = '';
 
-    let isOnline = false;
-    try {
-      await fetchJsonWithTimeout('/health', 4000);
-      isOnline = true;
-    } catch (_) {
-      isOnline = false;
-    }
-
-    if (identifierHealthValue) {
-      identifierHealthValue.textContent = isOnline ? 'Online' : 'Offline';
-    }
-
-    const stored = readStorage(IDENTIFIED_RESULTS_KEY, null);
-    const matches =
-      stored && Array.isArray(stored.results)
-        ? stored.results
-        : Array.isArray(stored)
-          ? stored
-          : [];
-
-    if (identifierMatchesValue) identifierMatchesValue.textContent = String(matches.length);
-    if (identifierTopScoreValue) {
-      const top = matches[0];
-      identifierTopScoreValue.textContent = top
-        ? formatConfidence(top.score ?? top.confidence)
-        : '—';
-    }
-
-    if (identifierFooterNote) {
-      identifierFooterNote.textContent =
-        'Endpoint: ' +
-        (API_BASE || window.location.origin) +
-        '/identify · Provider: Pl@ntNet v2 API · Status: ' +
-        (isOnline ? 'Reachable' : 'Unreachable');
-    }
-
-    if (!identifierTableBody) return;
-    if (matches.length === 0) {
-      renderEmptyRow(
-        identifierTableBody,
-        5,
-        'No recent identification scan stored in this browser (plantWorld_identifiedResults).'
-      );
+    if (!Array.isArray(daily) || daily.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'chart-empty';
+      empty.textContent = 'No credit usage data recorded yet.';
+      container.appendChild(empty);
       return;
     }
 
-    identifierTableBody.innerHTML = '';
-    matches.forEach(function (item, index) {
-      const tr = document.createElement('tr');
-      const common =
-        item.commonName ||
-        item.common_name ||
-        (Array.isArray(item.commonNames) && item.commonNames[0]) ||
-        'Unknown';
-      const scientific = item.scientificName || item.scientific_name || '—';
-      const family = item.family || '—';
-      const score = formatConfidence(item.score ?? item.confidence);
+    const maxVal = Math.max(
+      1,
+      daily.reduce(function (acc, item) {
+        return Math.max(acc, Number(item.used || 0));
+      }, 0)
+    );
 
-      tr.appendChild(createCell('#' + (index + 1), 'activity-table__id'));
-      tr.appendChild(createCell(common, 'activity-table__name'));
-      tr.appendChild(createCell(scientific));
-      tr.appendChild(createCell(family));
-      tr.appendChild(createCell(score, 'activity-table__time'));
-      identifierTableBody.appendChild(tr);
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 420 155');
+    svg.setAttribute('width', '100%');
+    svg.setAttribute('height', '155');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Weekly Identification Credits used per day');
+
+    daily.forEach(function (item, idx) {
+      const val = Number(item.used || 0);
+      const barH = Math.round((val / maxVal) * 95);
+      const x = 18 + idx * 56;
+      const y = 115 - barH;
+
+      const rect = document.createElementNS(svgNS, 'rect');
+      rect.setAttribute('x', String(x));
+      rect.setAttribute('y', String(y));
+      rect.setAttribute('width', '34');
+      rect.setAttribute('height', String(Math.max(4, barH)));
+      rect.setAttribute('rx', '6');
+      rect.setAttribute('fill', val > 0 ? '#163828' : '#e7e5dc');
+      svg.appendChild(rect);
+
+      const valText = document.createElementNS(svgNS, 'text');
+      valText.setAttribute('x', String(x + 17));
+      valText.setAttribute('y', String(Math.max(14, y - 6)));
+      valText.setAttribute('text-anchor', 'middle');
+      valText.setAttribute('font-size', '11');
+      valText.setAttribute('font-weight', '700');
+      valText.setAttribute('fill', '#14281d');
+      valText.textContent = String(val);
+      svg.appendChild(valText);
+
+      const dayText = document.createElementNS(svgNS, 'text');
+      dayText.setAttribute('x', String(x + 17));
+      dayText.setAttribute('y', '138');
+      dayText.setAttribute('text-anchor', 'middle');
+      dayText.setAttribute('font-size', '11');
+      dayText.setAttribute('fill', '#6c756d');
+      dayText.textContent = item.label || '';
+      svg.appendChild(dayText);
     });
+
+    container.appendChild(svg);
   }
 
-  // ---------------------------------------------------------------------------
-  // 4. Disease Detection Backend View
-  // ---------------------------------------------------------------------------
-  async function loadDiseaseView() {
-    if (diseaseHealthValue) diseaseHealthValue.textContent = 'Checking...';
+  function renderApiHealthChart(apiStats) {
+    const container = document.getElementById('apiHealthChart');
+    const pill = document.getElementById('apiChartTotalPill');
+    const total = Number((apiStats && apiStats.total) || 0);
+    if (pill) pill.textContent = total + ' calls';
+    if (!container) return;
+    container.innerHTML = '';
 
-    let isOnline = false;
-    try {
-      await fetchJsonWithTimeout('/health', 4000);
-      isOnline = true;
-    } catch (_) {
-      isOnline = false;
+    if (total === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'chart-empty';
+      empty.textContent = 'No identification or disease API calls logged yet.';
+      container.appendChild(empty);
+      return;
     }
 
-    if (diseaseHealthValue) {
-      diseaseHealthValue.textContent = isOnline ? 'Online' : 'Offline';
-    }
-
-    if (diseaseFooterNote) {
-      diseaseFooterNote.textContent =
-        'Endpoint: ' +
-        (API_BASE || window.location.origin) +
-        '/detect_disease · Provider: Kindwise Crop.health API v1';
-    }
-
-    if (!diseaseTableBody) return;
-    const stages = [
+    const ok = Number(apiStats.successful || 0);
+    const fail = Number(apiStats.failed || 0);
+    const byProvider = apiStats.by_provider || {};
+    const rows = [
+      { label: 'Successful Calls', count: ok, color: '#163828' },
+      { label: 'Failed / Error Calls', count: fail, color: '#b43c3c' },
       {
-        stage: '1',
-        component: 'Multipart Upload Handler',
-        status: isOnline ? 'Active' : 'Offline',
-        details: 'Accepts image file field (max 16 MB) on POST /detect_disease'
+        label: 'Pl@ntNet Success',
+        count: Number((byProvider.plantnet && byProvider.plantnet.successful) || 0),
+        color: '#45594c'
       },
       {
-        stage: '2',
-        component: 'Kindwise Crop.health API',
-        status: isOnline ? 'Configured' : 'Standby',
-        details: 'Forwards base64/multipart image to Crop.health identification v1'
-      },
-      {
-        stage: '3',
-        component: 'Plant Presence Gate (is_plant)',
-        status: 'Enabled',
-        details: 'Validates uploaded image contains plant foliage before diagnosis'
-      },
-      {
-        stage: '4',
-        component: 'Health Probability Scoring',
-        status: 'Enabled',
-        details: 'Computes healthy_probability vs. top disease.suggestions'
-      },
-      {
-        stage: '5',
-        component: 'Treatment & Prevention Parser',
-        status: 'Enabled',
-        details: 'Extracts biological, chemical, and prevention recommendations'
-      },
-      {
-        stage: '6',
-        component: 'Structured JSON Response',
-        status: isOnline ? 'Active' : 'Offline',
-        details: 'Returns status, disease name, confidence, symptoms, and care steps'
+        label: 'Crop.health Success',
+        count: Number((byProvider.kindwise && byProvider.kindwise.successful) || 0),
+        color: '#94b99b'
       }
     ];
 
-    diseaseTableBody.innerHTML = '';
-    stages.forEach(function (row) {
-      const tr = document.createElement('tr');
-      tr.appendChild(createCell(row.stage, 'activity-table__id'));
-      tr.appendChild(createCell(row.component, 'activity-table__name'));
+    const wrap = document.createElement('div');
+    wrap.className = 'species-bars';
+    rows.forEach(function (r) {
+      const rowEl = document.createElement('div');
+      rowEl.className = 'species-bar-row';
 
-      const statusTd = document.createElement('td');
-      const isBad = row.status === 'Offline';
-      const isPending = row.status === 'Standby';
-      const pillClass = isBad
-        ? 'status-pill status-pill--offline'
-        : isPending
-          ? 'status-pill status-pill--pending'
-          : 'status-pill status-pill--online';
-      statusTd.appendChild(createPill(row.status, pillClass));
-      tr.appendChild(statusTd);
+      const lbl = document.createElement('span');
+      lbl.className = 'species-bar-label';
+      lbl.textContent = r.label;
 
-      tr.appendChild(createCell(row.details));
-      diseaseTableBody.appendChild(tr);
+      const track = document.createElement('div');
+      track.className = 'species-bar-track';
+      const fill = document.createElement('div');
+      fill.className = 'species-bar-fill';
+      fill.style.width = Math.round((r.count / total) * 100) + '%';
+      fill.style.backgroundColor = r.color;
+      track.appendChild(fill);
+
+      const cnt = document.createElement('span');
+      cnt.className = 'species-bar-count';
+      cnt.textContent = String(r.count);
+
+      rowEl.appendChild(lbl);
+      rowEl.appendChild(track);
+      rowEl.appendChild(cnt);
+      wrap.appendChild(rowEl);
     });
+    container.appendChild(wrap);
   }
 
-  // ---------------------------------------------------------------------------
-  // 5. Reminders Backend View
-  // ---------------------------------------------------------------------------
-  function loadRemindersView() {
-    const reminders = readStorage(REMINDERS_KEY, []);
-    const list = Array.isArray(reminders) ? reminders : [];
+  function renderTopSpeciesChart(speciesList) {
+    const container = document.getElementById('topSpeciesChart');
+    const pill = document.getElementById('topSpeciesPill');
+    const list = Array.isArray(speciesList) ? speciesList : [];
+    if (pill) pill.textContent = list.length + ' species';
+    if (!container) return;
+    container.innerHTML = '';
 
-    const total = list.length;
-    const doneCount = list.filter(function (r) {
-      return r.completed || String(r.status || '').toLowerCase() === 'completed';
-    }).length;
-    const pendingCount = total - doneCount;
-
-    if (remindersTotalValue) remindersTotalValue.textContent = String(total);
-    if (remindersPendingValue) remindersPendingValue.textContent = String(pendingCount);
-    if (remindersDoneValue) remindersDoneValue.textContent = String(doneCount);
-    if (remindersPill) {
-      remindersPill.textContent = total + (total === 1 ? ' task' : ' tasks');
-    }
-
-    if (!remindersTableBody) return;
     if (list.length === 0) {
-      renderEmptyRow(remindersTableBody, 5, 'No care reminders recorded in localStorage.');
+      const empty = document.createElement('p');
+      empty.className = 'chart-empty';
+      empty.textContent = 'No plant identifications recorded yet.';
+      container.appendChild(empty);
       return;
     }
 
-    remindersTableBody.innerHTML = '';
-    list.forEach(function (item, idx) {
-      const tr = document.createElement('tr');
-      const isDone = item.completed || String(item.status || '').toLowerCase() === 'completed';
-      const statusLabel = isDone ? 'Completed' : 'Pending';
+    const maxCount = Math.max(1, Number(list[0].count || 1));
+    const wrap = document.createElement('div');
+    wrap.className = 'species-bars';
+    list.forEach(function (item) {
+      const rowEl = document.createElement('div');
+      rowEl.className = 'species-bar-row';
 
-      tr.appendChild(createCell(String(item.id || idx + 1), 'activity-table__id'));
-      tr.appendChild(createCell(item.plantName || item.plant_name || 'Plant', 'activity-table__name'));
-      tr.appendChild(createCell(item.type || item.reminder_type || 'Care'));
-      tr.appendChild(createCell(item.dueDate || item.due_date || '—', 'activity-table__time'));
+      const lbl = document.createElement('span');
+      lbl.className = 'species-bar-label';
+      lbl.textContent =
+        item.common_name && item.common_name !== item.scientific_name
+          ? item.common_name + ' (' + item.scientific_name + ')'
+          : item.scientific_name;
 
-      const statusTd = document.createElement('td');
-      statusTd.appendChild(
-        createPill(
-          statusLabel,
-          isDone ? 'status-pill status-pill--done' : 'status-pill status-pill--pending'
-        )
-      );
-      tr.appendChild(statusTd);
+      const track = document.createElement('div');
+      track.className = 'species-bar-track';
+      const fill = document.createElement('div');
+      fill.className = 'species-bar-fill';
+      fill.style.width = Math.round((Number(item.count || 0) / maxCount) * 100) + '%';
+      track.appendChild(fill);
 
-      remindersTableBody.appendChild(tr);
+      const cnt = document.createElement('span');
+      cnt.className = 'species-bar-count';
+      cnt.textContent = String(item.count);
+
+      rowEl.appendChild(lbl);
+      rowEl.appendChild(track);
+      rowEl.appendChild(cnt);
+      wrap.appendChild(rowEl);
     });
+    container.appendChild(wrap);
   }
 
-  async function triggerBackendReminders() {
-    if (!triggerRemindersBtn || !remindersFooterNote) return;
-    triggerRemindersBtn.disabled = true;
-    triggerRemindersBtn.textContent = 'Running...';
+  // ---------------------------------------------------------------------------
+  // 1. Dashboard Overview
+  // ---------------------------------------------------------------------------
+  async function loadDashboard() {
+    const tbody = document.getElementById('activityTableBody');
+    const recordsPill = document.getElementById('recordsPill');
+    const footerNote = document.getElementById('tableFooterNote');
 
+    renderEmptyRow(tbody, 6, 'Loading dashboard metrics...');
     try {
-      const result = await fetchJsonWithTimeout('/send_reminders', 5000);
-      remindersFooterNote.textContent =
-        'Backend /send_reminders response: ' + JSON.stringify(result);
+      const [analytics, overview] = await Promise.all([
+        apiJson('/api/admin/analytics'),
+        apiJson('/api/admin/overview')
+      ]);
+
+      const u = analytics.users || {};
+      const act = analytics.activity || {};
+      const apiStats = analytics.api_requests || {};
+      const weekly = analytics.weekly_credits || {};
+
+      document.getElementById('kpiUsersValue').textContent = u.total + ' / ' + u.active;
+      document.getElementById('kpiUsersSub').textContent =
+        (u.suspended || 0) + ' suspended · ' + (u.admins || 0) + ' admin(s)';
+
+      document.getElementById('kpiScansValue').textContent =
+        String((act.identifications || 0) + (act.diagnoses || 0));
+      document.getElementById('kpiScansSub').textContent =
+        (act.identifications || 0) + ' plant IDs · ' + (act.diagnoses || 0) + ' diagnoses';
+
+      document.getElementById('kpiCreditsUsedValue').textContent =
+        String(weekly.used_last_7_days || 0);
+      document.getElementById('kpiCreditsUsedSub').textContent = 'Committed last 7 days (IST)';
+
+      document.getElementById('kpiApiSuccessValue').textContent =
+        (apiStats.successful || 0) + ' / ' + (apiStats.failed || 0);
+      document.getElementById('kpiApiSuccessSub').textContent =
+        (apiStats.total || 0) + ' total AI API requests';
+
+      document.getElementById('kpiSavedValue').textContent =
+        (act.saved_plants || 0) + ' / ' + (act.saved_diseases || 0);
+      document.getElementById('kpiSavedSub').textContent = 'Saved plants / Saved diseases';
+
+      document.getElementById('kpiRemindersValue').textContent =
+        (act.reminders_active || 0) + ' / ' + (act.reminders_completed || 0);
+      document.getElementById('kpiRemindersSub').textContent = 'Active pending / Completed';
+
+      renderWeeklyCreditsChart(weekly.daily || [], weekly.used_last_7_days || 0);
+      renderApiHealthChart(apiStats);
+      renderTopSpeciesChart(analytics.top_species || []);
+
+      const users = Array.isArray(overview.users) ? overview.users : [];
+      if (recordsPill) recordsPill.textContent = users.length + ' users';
+      if (footerNote) {
+        footerNote.textContent =
+          'Live Supabase PostgreSQL metrics · ' +
+          (act.saved_plants || 0) +
+          ' saved plants · ' +
+          (overview.counts ? overview.counts.contact_messages : 0) +
+          ' feedback messages';
+      }
+
+      if (users.length === 0) {
+        renderEmptyRow(tbody, 6, 'No registered users found.');
+        return;
+      }
+
+      tbody.innerHTML = '';
+      users.slice(0, 15).forEach(function (user) {
+        const tr = document.createElement('tr');
+        tr.appendChild(createCell(user.id, 'activity-table__id'));
+        tr.appendChild(createCell(user.name + ' (' + user.email + ')', 'activity-table__name'));
+
+        const roleTd = document.createElement('td');
+        const roleKey = user.role === 'admin' ? 'admin' : 'user';
+        roleTd.appendChild(createPill(user.role, 'role-pill role-pill--' + roleKey));
+        tr.appendChild(roleTd);
+
+        const statusTd = document.createElement('td');
+        const isSuspended = user.account_status === 'suspended';
+        statusTd.appendChild(
+          createPill(
+            user.account_status || 'active',
+            'status-pill ' + (isSuspended ? 'status-pill--offline' : 'status-pill--online')
+          )
+        );
+        tr.appendChild(statusTd);
+
+        const totalCredits =
+          Number(user.credits_remaining || 0) + Number(user.bonus_credits || 0);
+        tr.appendChild(createCell(totalCredits + ' left'));
+        tr.appendChild(
+          createCell(formatTimestamp(user.last_login_at || user.created_at), 'activity-table__time')
+        );
+        tbody.appendChild(tr);
+      });
     } catch (err) {
-      remindersFooterNote.textContent =
-        'Backend /send_reminders unreachable (' + (err && err.message ? err.message : 'offline') + ')';
-    } finally {
-      triggerRemindersBtn.disabled = false;
-      triggerRemindersBtn.textContent = 'Run /send_reminders';
+      renderEmptyRow(tbody, 6, err.message || 'Could not load dashboard.');
+      showToast('error', err.message || 'Failed to load dashboard.');
     }
   }
 
   // ---------------------------------------------------------------------------
-  // View Switching & Event Wiring
+  // 2. Identification Credits Management
+  // ---------------------------------------------------------------------------
+  async function loadCreditsView() {
+    const usersBody = document.getElementById('creditsUsersTableBody');
+    const txBody = document.getElementById('creditsTxTableBody');
+    const q = (document.getElementById('creditsSearchInput') || {}).value || '';
+    const filter = (document.getElementById('creditsFilterSelect') || {}).value || 'all';
+
+    renderEmptyRow(usersBody, 8, 'Loading Identification Credits...');
+    try {
+      const params = new URLSearchParams({ q: q.trim(), filter: filter });
+      const data = await apiJson('/api/admin/credits?' + params.toString());
+
+      const defInput = document.getElementById('globalDefaultLimitInput');
+      if (defInput) defInput.value = String(data.default_weekly_credits || 10);
+
+      const users = Array.isArray(data.users) ? data.users : [];
+      document.getElementById('creditsUsersPill').textContent = users.length + ' users';
+
+      if (users.length === 0) {
+        renderEmptyRow(usersBody, 8, 'No users match the selected search or filter.');
+      } else {
+        usersBody.innerHTML = '';
+        users.forEach(function (user) {
+          const c = user.credits || {};
+          const tr = document.createElement('tr');
+          tr.appendChild(createCell(user.id, 'activity-table__id'));
+          tr.appendChild(createCell(user.name + ' (' + user.email + ')', 'activity-table__name'));
+
+          const statusTd = document.createElement('td');
+          statusTd.appendChild(
+            createPill(
+              c.account_status || 'active',
+              'status-pill ' +
+                (c.account_status === 'suspended' ? 'status-pill--offline' : 'status-pill--online')
+            )
+          );
+          tr.appendChild(statusTd);
+
+          const remTd = document.createElement('td');
+          const remVal = Number(c.remaining || 0);
+          remTd.appendChild(
+            createPill(
+              remVal + ' left',
+              'status-pill ' +
+                (remVal === 0
+                  ? 'status-pill--offline'
+                  : remVal <= 2
+                    ? 'status-pill--pending'
+                    : 'status-pill--online')
+            )
+          );
+          tr.appendChild(remTd);
+
+          tr.appendChild(createCell('+' + Number(c.bonus_credits || 0)));
+          tr.appendChild(
+            createCell(
+              c.custom_limit !== null && c.custom_limit !== undefined
+                ? c.custom_limit + ' (custom)'
+                : c.weekly_limit + ' (default)'
+            )
+          );
+          tr.appendChild(createCell(c.next_reset_ist_label || '—', 'activity-table__time'));
+
+          const actionsTd = document.createElement('td');
+          actionsTd.className = 'activity-card__actions';
+
+          const adjBtn = document.createElement('button');
+          adjBtn.type = 'button';
+          adjBtn.className = 'admin-action-btn admin-action-btn--sm admin-action-btn--primary';
+          adjBtn.textContent = 'Adjust';
+          adjBtn.addEventListener('click', function () {
+            openCreditAdjustModal(user);
+          });
+
+          const limBtn = document.createElement('button');
+          limBtn.type = 'button';
+          limBtn.className = 'admin-action-btn admin-action-btn--sm';
+          limBtn.textContent = 'Set Limit';
+          limBtn.addEventListener('click', function () {
+            openCreditLimitModal(user);
+          });
+
+          actionsTd.appendChild(adjBtn);
+          actionsTd.appendChild(limBtn);
+          tr.appendChild(actionsTd);
+          usersBody.appendChild(tr);
+        });
+      }
+
+      const txs = Array.isArray(data.transactions) ? data.transactions : [];
+      document.getElementById('creditsTxPill').textContent = txs.length + ' transactions';
+      if (txs.length === 0) {
+        renderEmptyRow(txBody, 9, 'No credit transactions recorded yet.');
+      } else {
+        txBody.innerHTML = '';
+        txs.forEach(function (tx) {
+          const tr = document.createElement('tr');
+          tr.appendChild(createCell(tx.id, 'activity-table__id'));
+          tr.appendChild(createCell(tx.user_email || ('User #' + tx.user_id)));
+          tr.appendChild(createCell(tx.action + ' (' + tx.status + ')'));
+          tr.appendChild(createCell(tx.service));
+          tr.appendChild(createCell((tx.amount > 0 ? '+' : '') + tx.amount));
+          tr.appendChild(createCell(tx.source_bucket));
+          tr.appendChild(createCell(tx.balance_after));
+          tr.appendChild(createCell(tx.reason || '—'));
+          tr.appendChild(createCell(formatTimestamp(tx.created_at), 'activity-table__time'));
+          txBody.appendChild(tr);
+        });
+      }
+    } catch (err) {
+      renderEmptyRow(usersBody, 8, err.message || 'Could not load credits.');
+      showToast('error', err.message || 'Failed to load credits.');
+    }
+  }
+
+  function openCreditAdjustModal(user) {
+    document.getElementById('creditModalUserId').value = String(user.id);
+    document.getElementById('creditModalSubtitle').textContent =
+      user.name + ' (' + user.email + ') · Current balance: ' + ((user.credits && user.credits.remaining) || 0);
+    document.getElementById('creditReasonInput').value = '';
+    document.getElementById('creditOpSelect').value = 'increase';
+    document.getElementById('creditAmountGroup').hidden = false;
+    document.getElementById('creditAdjustModal').hidden = false;
+  }
+
+  function openCreditLimitModal(user) {
+    document.getElementById('limitModalUserId').value = String(user.id);
+    document.getElementById('limitModalSubtitle').textContent =
+      user.name + ' (' + user.email + ')';
+    const customVal = user.credits ? user.credits.custom_limit : user.weekly_credit_limit;
+    document.getElementById('limitValueInput').value =
+      customVal !== null && customVal !== undefined ? String(customVal) : '';
+    document.getElementById('creditLimitModal').hidden = false;
+  }
+
+  const creditOpSelect = document.getElementById('creditOpSelect');
+  if (creditOpSelect) {
+    creditOpSelect.addEventListener('change', function () {
+      const grp = document.getElementById('creditAmountGroup');
+      if (grp) grp.hidden = creditOpSelect.value === 'reset';
+    });
+  }
+
+  const creditModalCancelBtn = document.getElementById('creditModalCancelBtn');
+  if (creditModalCancelBtn) {
+    creditModalCancelBtn.addEventListener('click', function () {
+      document.getElementById('creditAdjustModal').hidden = true;
+    });
+  }
+
+  const limitModalCancelBtn = document.getElementById('limitModalCancelBtn');
+  if (limitModalCancelBtn) {
+    limitModalCancelBtn.addEventListener('click', function () {
+      document.getElementById('creditLimitModal').hidden = true;
+    });
+  }
+
+  const creditAdjustForm = document.getElementById('creditAdjustForm');
+  if (creditAdjustForm) {
+    creditAdjustForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const userId = document.getElementById('creditModalUserId').value;
+      const operation = document.getElementById('creditOpSelect').value;
+      const amount = Number(document.getElementById('creditAmountInput').value || 0);
+      const reason = document.getElementById('creditReasonInput').value.trim();
+
+      try {
+        await apiJson('/api/admin/credits/' + userId + '/adjust', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ operation: operation, amount: amount, reason: reason })
+        });
+        document.getElementById('creditAdjustModal').hidden = true;
+        showToast('success', 'Identification Credits adjusted and logged.');
+        await loadCreditsView();
+      } catch (err) {
+        showToast('error', err.message || 'Adjustment failed.');
+      }
+    });
+  }
+
+  const creditLimitForm = document.getElementById('creditLimitForm');
+  if (creditLimitForm) {
+    creditLimitForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const userId = document.getElementById('limitModalUserId').value;
+      const rawVal = document.getElementById('limitValueInput').value.trim();
+      const applyNow = document.getElementById('limitApplyNowCheck').checked;
+      const reason = document.getElementById('limitReasonInput').value.trim();
+
+      try {
+        await apiJson('/api/admin/credits/' + userId + '/limit', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            weekly_credit_limit: rawVal === '' ? null : Number(rawVal),
+            apply_immediately: applyNow,
+            reason: reason
+          })
+        });
+        document.getElementById('creditLimitModal').hidden = true;
+        showToast('success', 'User weekly credit limit updated.');
+        await loadCreditsView();
+      } catch (err) {
+        showToast('error', err.message || 'Failed to update weekly limit.');
+      }
+    });
+  }
+
+  const globalLimitForm = document.getElementById('globalLimitForm');
+  if (globalLimitForm) {
+    globalLimitForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const val = Number(document.getElementById('globalDefaultLimitInput').value);
+      try {
+        await apiJson('/api/admin/settings', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ default_weekly_credits: val })
+        });
+        showToast('success', 'Global default weekly limit updated to ' + val + '.');
+        await loadCreditsView();
+      } catch (err) {
+        showToast('error', err.message || 'Failed to update default limit.');
+      }
+    });
+  }
+
+  const resetAllCreditsBtn = document.getElementById('resetAllCreditsBtn');
+  if (resetAllCreditsBtn) {
+    resetAllCreditsBtn.addEventListener('click', function () {
+      openConfirm(
+        'Reset All Weekly Credits',
+        'This resets every user to their assigned weekly limit and expires temporary bonus credits and unused credits.',
+        'Reset All Users',
+        async function () {
+          try {
+            const res = await apiJson('/api/admin/credits/reset-all', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ reason: 'Admin-triggered weekly credit reset' })
+            });
+            showToast('success', res.message || 'Weekly reset complete.');
+            await loadCreditsView();
+          } catch (err) {
+            showToast('error', err.message || 'Reset failed.');
+          }
+        }
+      );
+    });
+  }
+
+  const creditsSearchInput = document.getElementById('creditsSearchInput');
+  const creditsFilterSelect = document.getElementById('creditsFilterSelect');
+  if (creditsSearchInput) creditsSearchInput.addEventListener('input', loadCreditsView);
+  if (creditsFilterSelect) creditsFilterSelect.addEventListener('change', loadCreditsView);
+
+  // ---------------------------------------------------------------------------
+  // 3. Users & Status
+  // ---------------------------------------------------------------------------
+  async function loadUsersView() {
+    const tbody = document.getElementById('usersDirectoryTableBody');
+    renderEmptyRow(tbody, 7, 'Loading users...');
+    try {
+      const data = await apiJson('/api/admin/credits');
+      const users = Array.isArray(data.users) ? data.users : [];
+      document.getElementById('usersListPill').textContent = users.length + ' users';
+
+      if (users.length === 0) {
+        renderEmptyRow(tbody, 7, 'No registered users found.');
+        return;
+      }
+
+      tbody.innerHTML = '';
+      users.forEach(function (user) {
+        const c = user.credits || {};
+        const tr = document.createElement('tr');
+        tr.appendChild(createCell(user.id, 'activity-table__id'));
+        tr.appendChild(createCell(user.name + ' (' + user.email + ')', 'activity-table__name'));
+        tr.appendChild(createCell(user.phone || '—'));
+
+        const roleTd = document.createElement('td');
+        roleTd.appendChild(
+          createPill(user.role, 'role-pill role-pill--' + (user.role === 'admin' ? 'admin' : 'user'))
+        );
+        tr.appendChild(roleTd);
+
+        const isSuspended = c.account_status === 'suspended';
+        const statusTd = document.createElement('td');
+        statusTd.appendChild(
+          createPill(
+            c.account_status || 'active',
+            'status-pill ' + (isSuspended ? 'status-pill--offline' : 'status-pill--online')
+          )
+        );
+        tr.appendChild(statusTd);
+
+        tr.appendChild(createCell((c.remaining || 0) + ' / ' + (c.weekly_limit || 10)));
+
+        const actTd = document.createElement('td');
+        actTd.className = 'activity-card__actions';
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'admin-action-btn admin-action-btn--sm';
+        toggleBtn.textContent = isSuspended ? 'Activate' : 'Suspend';
+        toggleBtn.addEventListener('click', function () {
+          const nextStatus = isSuspended ? 'active' : 'suspended';
+          openConfirm(
+            (isSuspended ? 'Activate' : 'Suspend') + ' User',
+            'Change status for ' + user.email + ' to ' + nextStatus + '?',
+            isSuspended ? 'Activate' : 'Suspend',
+            async function () {
+              try {
+                await apiJson('/api/admin/users/' + user.id + '/status', {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ account_status: nextStatus })
+                });
+                showToast('success', 'Updated ' + user.email + ' to ' + nextStatus + '.');
+                await loadUsersView();
+              } catch (err) {
+                showToast('error', err.message || 'Status update failed.');
+              }
+            }
+          );
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'admin-action-btn admin-action-btn--sm admin-action-btn--danger';
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', function () {
+          openConfirm(
+            'Delete User',
+            'Permanently delete ' + user.email + ' and their associated records?',
+            'Delete User',
+            async function () {
+              try {
+                await apiJson('/api/admin/records/user/' + user.id, { method: 'DELETE' });
+                showToast('success', 'User deleted.');
+                await loadUsersView();
+              } catch (err) {
+                showToast('error', err.message || 'Delete failed.');
+              }
+            }
+          );
+        });
+
+        actTd.appendChild(toggleBtn);
+        actTd.appendChild(delBtn);
+        tr.appendChild(actTd);
+        tbody.appendChild(tr);
+      });
+    } catch (err) {
+      renderEmptyRow(tbody, 7, err.message || 'Failed to load users.');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. Catalog & Care Management
+  // ---------------------------------------------------------------------------
+  async function loadCatalogView() {
+    const spBody = document.getElementById('speciesTableBody');
+    const disBody = document.getElementById('diseasesCatalogTableBody');
+    renderEmptyRow(spBody, 6, 'Loading species...');
+    renderEmptyRow(disBody, 6, 'Loading disease records...');
+
+    try {
+      const [spData, histData] = await Promise.all([
+        apiJson('/api/admin/plants'),
+        apiJson('/api/admin/history')
+      ]);
+
+      const species = Array.isArray(spData.plants) ? spData.plants : [];
+      document.getElementById('speciesPill').textContent = species.length + ' species';
+
+      if (species.length === 0) {
+        renderEmptyRow(spBody, 6, 'No plant species cataloged yet.');
+      } else {
+        spBody.innerHTML = '';
+        species.forEach(function (plant) {
+          const tr = document.createElement('tr');
+          tr.appendChild(createCell(plant.id, 'activity-table__id'));
+          tr.appendChild(createCell(plant.scientific_name, 'activity-table__name'));
+          tr.appendChild(createCell(plant.common_name || '—'));
+          tr.appendChild(createCell(plant.family || '—'));
+          tr.appendChild(createCell(plant.care_guideline ? 'Configured' : 'Default'));
+
+          const actTd = document.createElement('td');
+          actTd.className = 'activity-card__actions';
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'admin-action-btn admin-action-btn--sm';
+          editBtn.textContent = 'Edit / Care';
+          editBtn.addEventListener('click', function () {
+            openSpeciesCareModal(plant);
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'admin-action-btn admin-action-btn--sm admin-action-btn--danger';
+          delBtn.textContent = 'Delete';
+          delBtn.addEventListener('click', function () {
+            openConfirm(
+              'Delete Species',
+              'Delete ' + plant.scientific_name + ' from the species catalog?',
+              'Delete',
+              async function () {
+                try {
+                  await apiJson('/api/admin/plants/' + plant.id, { method: 'DELETE' });
+                  showToast('success', 'Species deleted.');
+                  await loadCatalogView();
+                } catch (err) {
+                  showToast('error', err.message || 'Could not delete species.');
+                }
+              }
+            );
+          });
+
+          actTd.appendChild(editBtn);
+          actTd.appendChild(delBtn);
+          tr.appendChild(actTd);
+          spBody.appendChild(tr);
+        });
+      }
+
+      const diagnoses = Array.isArray(histData.diagnoses) ? histData.diagnoses : [];
+      document.getElementById('diseasesCatalogPill').textContent = diagnoses.length + ' records';
+      if (diagnoses.length === 0) {
+        renderEmptyRow(disBody, 6, 'No disease diagnosis records yet.');
+      } else {
+        disBody.innerHTML = '';
+        diagnoses.forEach(function (diag) {
+          const tr = document.createElement('tr');
+          tr.appendChild(createCell(diag.id, 'activity-table__id'));
+          tr.appendChild(createCell(diag.disease_name, 'activity-table__name'));
+          tr.appendChild(createCell((diag.crop_name || 'Crop') + ' (' + diag.crop_health + ')'));
+          tr.appendChild(createCell(diag.risk_level || '—'));
+          tr.appendChild(
+            createCell(diag.confidence != null ? Number(diag.confidence).toFixed(1) + '%' : '—')
+          );
+          const actTd = document.createElement('td');
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'admin-action-btn admin-action-btn--sm admin-action-btn--danger';
+          delBtn.textContent = 'Delete';
+          delBtn.addEventListener('click', function () {
+            openConfirm(
+              'Delete Disease Record',
+              'Delete diagnosis #' + diag.id + ' (' + diag.disease_name + ')?',
+              'Delete',
+              async function () {
+                try {
+                  await apiJson('/api/admin/diseases/' + diag.id, { method: 'DELETE' });
+                  showToast('success', 'Disease diagnosis deleted.');
+                  await loadCatalogView();
+                } catch (err) {
+                  showToast('error', err.message || 'Delete failed.');
+                }
+              }
+            );
+          });
+          actTd.appendChild(delBtn);
+          tr.appendChild(actTd);
+          disBody.appendChild(tr);
+        });
+      }
+    } catch (err) {
+      renderEmptyRow(spBody, 6, err.message || 'Failed to load catalog.');
+    }
+  }
+
+  function openSpeciesCareModal(plant) {
+    const cg = (plant && plant.care_guideline) || {};
+    document.getElementById('speciesModalPlantId').value = plant ? String(plant.id) : '';
+    document.getElementById('spSciInput').value = plant ? plant.scientific_name || '' : '';
+    document.getElementById('spCommonInput').value = plant ? plant.common_name || '' : '';
+    document.getElementById('spFamilyInput').value = plant ? plant.family || '' : '';
+    document.getElementById('spWaterInput').value = cg.watering_frequency || '';
+    document.getElementById('spSunInput').value = cg.sunlight || '';
+    document.getElementById('spSoilInput').value = cg.soil_type || '';
+    document.getElementById('spNotesInput').value = cg.notes || '';
+    document.getElementById('speciesCareModal').hidden = false;
+  }
+
+  const openAddSpeciesBtn = document.getElementById('openAddSpeciesBtn');
+  if (openAddSpeciesBtn) {
+    openAddSpeciesBtn.addEventListener('click', function () {
+      openSpeciesCareModal(null);
+    });
+  }
+
+  const speciesModalCancelBtn = document.getElementById('speciesModalCancelBtn');
+  if (speciesModalCancelBtn) {
+    speciesModalCancelBtn.addEventListener('click', function () {
+      document.getElementById('speciesCareModal').hidden = true;
+    });
+  }
+
+  const speciesCareForm = document.getElementById('speciesCareForm');
+  if (speciesCareForm) {
+    speciesCareForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const existingId = document.getElementById('speciesModalPlantId').value;
+      const plantPayload = {
+        scientific_name: document.getElementById('spSciInput').value.trim(),
+        common_name: document.getElementById('spCommonInput').value.trim(),
+        family: document.getElementById('spFamilyInput').value.trim()
+      };
+      const carePayload = {
+        watering_frequency: document.getElementById('spWaterInput').value.trim(),
+        sunlight: document.getElementById('spSunInput').value.trim(),
+        soil_type: document.getElementById('spSoilInput').value.trim(),
+        notes: document.getElementById('spNotesInput').value.trim()
+      };
+
+      try {
+        let plantId = existingId;
+        if (existingId) {
+          await apiJson('/api/admin/plants/' + existingId, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(plantPayload)
+          });
+        } else {
+          const created = await apiJson('/api/admin/plants', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(plantPayload)
+          });
+          plantId = created.plant.id;
+        }
+        await apiJson('/api/admin/plants/' + plantId + '/care', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(carePayload)
+        });
+        document.getElementById('speciesCareModal').hidden = true;
+        showToast('success', 'Species and care guideline saved.');
+        await loadCatalogView();
+      } catch (err) {
+        showToast('error', err.message || 'Could not save species.');
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5. History, API Monitoring & CSV Reports
+  // ---------------------------------------------------------------------------
+  async function loadMonitoringView() {
+    const apiBody = document.getElementById('apiLogsTableBody');
+    const scansBody = document.getElementById('scansHistoryTableBody');
+    renderEmptyRow(apiBody, 9, 'Loading API logs...');
+    renderEmptyRow(scansBody, 6, 'Loading identification history...');
+
+    try {
+      const [usageData, histData] = await Promise.all([
+        apiJson('/api/admin/api-usage'),
+        apiJson('/api/admin/history')
+      ]);
+
+      const logs = Array.isArray(usageData.logs) ? usageData.logs : [];
+      document.getElementById('apiLogsPill').textContent = logs.length + ' logs';
+      if (logs.length === 0) {
+        renderEmptyRow(apiBody, 9, 'No API requests recorded yet.');
+      } else {
+        apiBody.innerHTML = '';
+        logs.forEach(function (log) {
+          const tr = document.createElement('tr');
+          tr.appendChild(createCell(log.id, 'activity-table__id'));
+          tr.appendChild(createCell(log.endpoint, 'activity-table__name'));
+          tr.appendChild(createCell(log.provider));
+          tr.appendChild(createCell(log.user_email || 'Guest'));
+          tr.appendChild(createCell(log.http_status));
+          const outTd = document.createElement('td');
+          outTd.appendChild(
+            createPill(
+              log.success ? 'Success' : 'Failed',
+              'status-pill ' + (log.success ? 'status-pill--online' : 'status-pill--offline')
+            )
+          );
+          tr.appendChild(outTd);
+          tr.appendChild(createCell(log.credit_deducted ? '-1' : '0'));
+          tr.appendChild(createCell(log.latency_ms != null ? log.latency_ms + ' ms' : '—'));
+          tr.appendChild(createCell(formatTimestamp(log.created_at), 'activity-table__time'));
+          apiBody.appendChild(tr);
+        });
+      }
+
+      const scans = Array.isArray(histData.scans) ? histData.scans : [];
+      document.getElementById('scansHistoryPill').textContent = scans.length + ' scans';
+      if (scans.length === 0) {
+        renderEmptyRow(scansBody, 6, 'No plant identifications recorded yet.');
+      } else {
+        scansBody.innerHTML = '';
+        scans.forEach(function (s) {
+          const tr = document.createElement('tr');
+          tr.appendChild(createCell(s.id, 'activity-table__id'));
+          tr.appendChild(createCell(s.user_email || 'Guest'));
+          tr.appendChild(createCell(s.common_name || '—', 'activity-table__name'));
+          tr.appendChild(createCell(s.scientific_name));
+          tr.appendChild(
+            createCell(s.confidence != null ? Number(s.confidence).toFixed(1) + '%' : '—')
+          );
+          tr.appendChild(createCell(formatTimestamp(s.identified_at), 'activity-table__time'));
+          scansBody.appendChild(tr);
+        });
+      }
+    } catch (err) {
+      renderEmptyRow(apiBody, 9, err.message || 'Failed to load monitoring logs.');
+    }
+  }
+
+  document.querySelectorAll('[data-export-report]').forEach(function (btn) {
+    btn.addEventListener('click', async function () {
+      const reportType = btn.getAttribute('data-export-report');
+      if (!apiConfig || !apiConfig.getToken()) return;
+      try {
+        const res = await apiConfig.authFetch('/api/admin/export/' + reportType);
+        if (!res.ok) throw new Error('CSV export failed.');
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'greenguard-' + reportType + '.csv';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+        showToast('success', 'Exported greenguard-' + reportType + '.csv');
+      } catch (err) {
+        showToast('error', err.message || 'Could not export CSV.');
+      }
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // 6. Feedback & Announcements
+  // ---------------------------------------------------------------------------
+  async function loadFeedbackView() {
+    const annBody = document.getElementById('announcementsTableBody');
+    const fbBody = document.getElementById('feedbackTableBody');
+    renderEmptyRow(annBody, 5, 'Loading announcements...');
+    renderEmptyRow(fbBody, 6, 'Loading feedback...');
+
+    try {
+      const [annData, overview] = await Promise.all([
+        apiJson('/api/admin/announcements'),
+        apiJson('/api/admin/overview')
+      ]);
+
+      const anns = Array.isArray(annData.announcements) ? annData.announcements : [];
+      document.getElementById('announcementsPill').textContent = anns.length + ' notices';
+      if (anns.length === 0) {
+        renderEmptyRow(annBody, 5, 'No announcements published yet.');
+      } else {
+        annBody.innerHTML = '';
+        anns.forEach(function (ann) {
+          const tr = document.createElement('tr');
+          tr.appendChild(createCell(ann.id, 'activity-table__id'));
+          tr.appendChild(createCell(ann.title + ' — ' + ann.message, 'activity-table__name'));
+          tr.appendChild(createCell(ann.level));
+          const actTd = document.createElement('td');
+          actTd.appendChild(
+            createPill(
+              ann.is_active ? 'Active' : 'Inactive',
+              'status-pill ' + (ann.is_active ? 'status-pill--online' : 'status-pill--local')
+            )
+          );
+          tr.appendChild(actTd);
+
+          const btnsTd = document.createElement('td');
+          btnsTd.className = 'activity-card__actions';
+          const toggleBtn = document.createElement('button');
+          toggleBtn.type = 'button';
+          toggleBtn.className = 'admin-action-btn admin-action-btn--sm';
+          toggleBtn.textContent = ann.is_active ? 'Deactivate' : 'Activate';
+          toggleBtn.addEventListener('click', async function () {
+            await apiJson('/api/admin/announcements/' + ann.id, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ is_active: !ann.is_active })
+            });
+            showToast('success', 'Announcement updated.');
+            await loadFeedbackView();
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'admin-action-btn admin-action-btn--sm admin-action-btn--danger';
+          delBtn.textContent = 'Delete';
+          delBtn.addEventListener('click', function () {
+            openConfirm('Delete Announcement', 'Remove "' + ann.title + '"?', 'Delete', async function () {
+              await apiJson('/api/admin/announcements/' + ann.id, { method: 'DELETE' });
+              showToast('success', 'Announcement deleted.');
+              await loadFeedbackView();
+            });
+          });
+          btnsTd.appendChild(toggleBtn);
+          btnsTd.appendChild(delBtn);
+          tr.appendChild(btnsTd);
+          annBody.appendChild(tr);
+        });
+      }
+
+      const msgs = Array.isArray(overview.contact_messages) ? overview.contact_messages : [];
+      document.getElementById('feedbackPill').textContent = msgs.length + ' messages';
+      if (msgs.length === 0) {
+        renderEmptyRow(fbBody, 6, 'No contact feedback messages yet.');
+      } else {
+        fbBody.innerHTML = '';
+        msgs.forEach(function (msg) {
+          const tr = document.createElement('tr');
+          tr.appendChild(createCell(msg.id, 'activity-table__id'));
+          tr.appendChild(createCell(msg.name + ' (' + msg.email + ')', 'activity-table__name'));
+          tr.appendChild(createCell(msg.topic || 'General'));
+          tr.appendChild(createCell(msg.message));
+
+          const statusTd = document.createElement('td');
+          const select = document.createElement('select');
+          select.className = 'form-control';
+          ['New', 'In Progress', 'Resolved'].forEach(function (st) {
+            const opt = document.createElement('option');
+            opt.value = st;
+            opt.textContent = st;
+            opt.selected = msg.status === st;
+            select.appendChild(opt);
+          });
+          statusTd.appendChild(select);
+          tr.appendChild(statusTd);
+
+          const actTd = document.createElement('td');
+          const saveBtn = document.createElement('button');
+          saveBtn.type = 'button';
+          saveBtn.className = 'admin-action-btn admin-action-btn--sm admin-action-btn--primary';
+          saveBtn.textContent = 'Update';
+          saveBtn.addEventListener('click', async function () {
+            await apiJson('/api/admin/contact-messages/' + msg.id, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ status: select.value })
+            });
+            showToast('success', 'Feedback #' + msg.id + ' marked ' + select.value + '.');
+          });
+          actTd.appendChild(saveBtn);
+          tr.appendChild(actTd);
+          fbBody.appendChild(tr);
+        });
+      }
+    } catch (err) {
+      renderEmptyRow(annBody, 5, err.message || 'Failed to load feedback view.');
+    }
+  }
+
+  const announcementForm = document.getElementById('announcementForm');
+  if (announcementForm) {
+    announcementForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      try {
+        await apiJson('/api/admin/announcements', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: document.getElementById('annTitleInput').value.trim(),
+            level: document.getElementById('annLevelSelect').value,
+            message: document.getElementById('annMessageInput').value.trim(),
+            is_active: true
+          })
+        });
+        announcementForm.reset();
+        showToast('success', 'Announcement published.');
+        await loadFeedbackView();
+      } catch (err) {
+        showToast('error', err.message || 'Could not publish announcement.');
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 7. System Settings & Audit Logs
+  // ---------------------------------------------------------------------------
+  async function loadSettingsView() {
+    const auditBody = document.getElementById('auditLogsTableBody');
+    renderEmptyRow(auditBody, 6, 'Loading audit logs...');
+    try {
+      const [settingsRes, auditRes] = await Promise.all([
+        apiJson('/api/admin/settings'),
+        apiJson('/api/admin/audit-logs')
+      ]);
+
+      const cfg = settingsRes.settings || {};
+      document.getElementById('settingsDefaultCreditsInput').value = String(
+        cfg.default_weekly_credits != null ? cfg.default_weekly_credits : 10
+      );
+      document.getElementById('settingsMaintenanceToggle').checked = Boolean(cfg.maintenance_mode);
+      document.getElementById('settingsMaintenanceMsgInput').value = cfg.maintenance_message || '';
+
+      const logs = Array.isArray(auditRes.logs) ? auditRes.logs : [];
+      document.getElementById('auditLogsPill').textContent = logs.length + ' entries';
+      if (logs.length === 0) {
+        renderEmptyRow(auditBody, 6, 'No audit events recorded yet.');
+      } else {
+        auditBody.innerHTML = '';
+        logs.forEach(function (log) {
+          const tr = document.createElement('tr');
+          tr.appendChild(createCell(log.id, 'activity-table__id'));
+          tr.appendChild(createCell(log.admin_email || 'System', 'activity-table__name'));
+          tr.appendChild(createCell(log.action));
+          tr.appendChild(createCell(log.target_type + (log.target_id ? ' #' + log.target_id : '')));
+          tr.appendChild(createCell(log.details || '—'));
+          tr.appendChild(createCell(formatTimestamp(log.created_at), 'activity-table__time'));
+          auditBody.appendChild(tr);
+        });
+      }
+    } catch (err) {
+      renderEmptyRow(auditBody, 6, err.message || 'Failed to load settings.');
+    }
+  }
+
+  const systemSettingsForm = document.getElementById('systemSettingsForm');
+  if (systemSettingsForm) {
+    systemSettingsForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const defaultCredits = Number(document.getElementById('settingsDefaultCreditsInput').value);
+      const maintMode = document.getElementById('settingsMaintenanceToggle').checked;
+      const maintMsg = document.getElementById('settingsMaintenanceMsgInput').value.trim();
+
+      const saveFn = async function () {
+        try {
+          await apiJson('/api/admin/settings', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              default_weekly_credits: defaultCredits,
+              maintenance_mode: maintMode,
+              maintenance_message: maintMsg
+            })
+          });
+          showToast('success', 'System settings updated.');
+          await loadSettingsView();
+        } catch (err) {
+          showToast('error', err.message || 'Failed to save settings.');
+        }
+      };
+
+      if (maintMode) {
+        openConfirm(
+          'Enable Maintenance Mode',
+          'Maintenance mode pauses Plant Identification and Disease Detection for non-admin users. Continue?',
+          'Enable Maintenance',
+          saveFn
+        );
+      } else {
+        saveFn();
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // View Switching & Boot
   // ---------------------------------------------------------------------------
   function activateView(viewName) {
-    const validViews = ['dashboard', 'garden', 'identifier', 'disease', 'reminders'];
-    const target = validViews.indexOf(viewName) !== -1 ? viewName : 'dashboard';
+    const valid = ['dashboard', 'credits', 'users', 'catalog', 'monitoring', 'feedback', 'settings'];
+    activeView = valid.indexOf(viewName) !== -1 ? viewName : 'dashboard';
 
     navLinks.forEach(function (link) {
-      const isMatch = link.getAttribute('data-admin-view') === target;
-      link.classList.toggle('is-active', isMatch);
-      if (isMatch) {
-        link.setAttribute('aria-current', 'page');
-      } else {
-        link.removeAttribute('aria-current');
-      }
+      const match = link.getAttribute('data-admin-view') === activeView;
+      link.classList.toggle('is-active', match);
+      if (match) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
     });
 
     viewSections.forEach(function (section) {
-      const isMatch = section.getAttribute('data-view') === target;
-      section.hidden = !isMatch;
+      section.hidden = section.getAttribute('data-view') !== activeView;
     });
 
-    if (target === 'garden') loadGardenView();
-    if (target === 'identifier') loadIdentifierView();
-    if (target === 'disease') loadDiseaseView();
-    if (target === 'reminders') loadRemindersView();
+    if (adminSidebar && adminSidebar.classList.contains('is-open')) {
+      adminSidebar.classList.remove('is-open');
+      if (adminSidebarToggle) adminSidebarToggle.setAttribute('aria-expanded', 'false');
+    }
+
+    if (activeView === 'dashboard') loadDashboard();
+    if (activeView === 'credits') loadCreditsView();
+    if (activeView === 'users') loadUsersView();
+    if (activeView === 'catalog') loadCatalogView();
+    if (activeView === 'monitoring') loadMonitoringView();
+    if (activeView === 'feedback') loadFeedbackView();
+    if (activeView === 'settings') loadSettingsView();
   }
 
   navLinks.forEach(function (link) {
     link.addEventListener('click', function (e) {
       e.preventDefault();
       const target = link.getAttribute('data-admin-view') || 'dashboard';
-      if (window.location.hash !== '#' + target) {
-        window.location.hash = target;
-      } else {
-        activateView(target);
-      }
+      window.location.hash = target;
     });
   });
 
   window.addEventListener('hashchange', function () {
-    const hashView = window.location.hash.replace(/^#/, '');
-    activateView(hashView || 'dashboard');
+    activateView((window.location.hash || '#dashboard').replace('#', ''));
   });
 
-  if (refreshGardenBtn) refreshGardenBtn.addEventListener('click', loadGardenView);
-  if (refreshIdentifierBtn) refreshIdentifierBtn.addEventListener('click', loadIdentifierView);
-  if (refreshDiseaseBtn) refreshDiseaseBtn.addEventListener('click', loadDiseaseView);
-  if (triggerRemindersBtn) triggerRemindersBtn.addEventListener('click', triggerBackendReminders);
+  if (adminSidebarToggle && adminSidebar) {
+    adminSidebarToggle.addEventListener('click', function () {
+      const isOpen = adminSidebar.classList.toggle('is-open');
+      adminSidebarToggle.setAttribute('aria-expanded', String(isOpen));
+    });
+  }
+
+  [
+    ['refreshDashboardBtn', loadDashboard],
+    ['refreshCreditsBtn', loadCreditsView],
+    ['refreshUsersBtn', loadUsersView],
+    ['refreshCatalogBtn', loadCatalogView],
+    ['refreshMonitoringBtn', loadMonitoringView],
+    ['refreshFeedbackBtn', loadFeedbackView],
+    ['refreshSettingsBtn', loadSettingsView]
+  ].forEach(function (pair) {
+    const btn = document.getElementById(pair[0]);
+    if (btn) btn.addEventListener('click', pair[1]);
+  });
 
   if (adminLogoutBtn) {
     adminLogoutBtn.addEventListener('click', async function () {
       try {
-        if (apiConfig) {
-          await apiConfig.authFetch('/api/auth/logout', { method: 'POST' });
-        }
+        if (apiConfig) await apiConfig.authFetch('/api/auth/logout', { method: 'POST' });
       } catch (_) {
-        // Ignore network errors during logout
+        // Ignore logout errors
       }
-      if (apiConfig) {
-        apiConfig.clearSession();
-      } else {
-        localStorage.removeItem(CURRENT_USER_KEY);
-      }
+      if (apiConfig) apiConfig.clearSession();
       window.location.href = 'signin.html';
     });
   }
 
-  // Initialize Dashboard & honor initial URL hash
-  loadAdminOverview();
-  const initialView = window.location.hash.replace(/^#/, '') || 'dashboard';
-  activateView(initialView);
+  const currentUser = apiConfig && apiConfig.getCurrentUser ? apiConfig.getCurrentUser() : null;
+  if (adminWelcomeTitle && currentUser && currentUser.name) {
+    adminWelcomeTitle.textContent = 'Welcome, ' + currentUser.name;
+  }
+
+  activateView((window.location.hash || '#dashboard').replace('#', '') || 'dashboard');
 })();
