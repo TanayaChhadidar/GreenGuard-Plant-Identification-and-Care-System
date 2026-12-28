@@ -9,499 +9,678 @@
 </head>
 <body>
   <div class="admin-layout">
+    <!-- Mobile Topbar -->
+    <div class="admin-mobile-bar">
+      <a href="admin.html" class="admin-sidebar__brand admin-sidebar__brand--dark">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+          <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+        </svg>
+        <span>Plant World Admin</span>
+      </a>
+      <button type="button" class="admin-action-btn" id="adminSidebarToggle" aria-expanded="false" aria-controls="adminSidebar">
+        Menu
+      </button>
+    </div>
+
     <!-- Left Dark Forest Green Sidebar -->
-    <aside class="admin-sidebar" aria-label="Admin navigation">
+    <aside class="admin-sidebar" id="adminSidebar" aria-label="Admin navigation">
       <div class="admin-sidebar__top">
         <a href="admin.html" class="admin-sidebar__brand" aria-label="Plant World Admin">
-          <svg
-            width="19"
-            height="19"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.9"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
             <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
           </svg>
           <span>Plant World</span>
         </a>
 
-        <p class="admin-sidebar__section">ADMIN PANEL</p>
+        <p class="admin-sidebar__section">OPERATIONS</p>
 
         <nav class="admin-nav">
           <a href="#dashboard" class="admin-nav__item is-active" aria-current="page" data-admin-view="dashboard">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.9"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <rect width="7" height="7" x="3" y="3" rx="1.5" />
-              <rect width="7" height="7" x="14" y="3" rx="1.5" />
-              <rect width="7" height="7" x="14" y="14" rx="1.5" />
-              <rect width="7" height="7" x="3" y="14" rx="1.5" />
-            </svg>
             <span>Dashboard</span>
           </a>
-          <a href="#garden" class="admin-nav__item" data-admin-view="garden">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.9"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
-              <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
-            </svg>
-            <span>My Garden</span>
+          <a href="#credits" class="admin-nav__item" data-admin-view="credits">
+            <span>Identification Credits</span>
           </a>
-          <a href="#identifier" class="admin-nav__item" data-admin-view="identifier">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.9"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z" />
-              <circle cx="12" cy="13" r="3" />
-            </svg>
-            <span>Plant Identifier</span>
+          <a href="#users" class="admin-nav__item" data-admin-view="users">
+            <span>Users &amp; Status</span>
           </a>
-          <a href="#disease" class="admin-nav__item" data-admin-view="disease">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.9"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              <path d="m9 12 2 2 4-4" />
-            </svg>
-            <span>Disease Detection</span>
+          <a href="#catalog" class="admin-nav__item" data-admin-view="catalog">
+            <span>Species &amp; Diseases</span>
           </a>
-          <a href="#reminders" class="admin-nav__item" data-admin-view="reminders">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.9"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
-              <line x1="16" x2="16" y1="2" y2="6" />
-              <line x1="8" x2="8" y1="2" y2="6" />
-              <line x1="3" x2="21" y1="10" y2="10" />
-            </svg>
-            <span>Reminders</span>
+          <a href="#monitoring" class="admin-nav__item" data-admin-view="monitoring">
+            <span>History &amp; API Logs</span>
+          </a>
+          <a href="#feedback" class="admin-nav__item" data-admin-view="feedback">
+            <span>Feedback &amp; Notices</span>
+          </a>
+          <a href="#settings" class="admin-nav__item" data-admin-view="settings">
+            <span>Audit &amp; Settings</span>
           </a>
         </nav>
       </div>
 
-      <button type="button" class="admin-logout-btn" id="adminLogoutBtn">
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.9"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-          <polyline points="16 17 21 12 16 7" />
-          <line x1="21" x2="9" y1="12" y2="12" />
-        </svg>
-        <span>Logout</span>
-      </button>
+      <div class="admin-sidebar__footer">
+        <a href="identifier.html" class="admin-sidebar__ext-link">Open Identifier UI →</a>
+        <button type="button" class="admin-logout-btn" id="adminLogoutBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" x2="9" y1="12" y2="12" />
+          </svg>
+          <span>Logout</span>
+        </button>
+      </div>
     </aside>
 
     <!-- Main Admin Content -->
     <main class="admin-main">
-      <!-- 1. Dashboard View -->
+      <div id="adminToastBanner" class="status-banner admin-toast" role="status" aria-live="polite"></div>
+
+      <!-- 1. Dashboard Overview & Analytics -->
       <section id="view-dashboard" class="admin-view" data-view="dashboard">
-        <header class="admin-header">
-          <p class="admin-header__eyebrow">ADMIN PANEL / DASHBOARD</p>
-          <h1 class="admin-header__title" id="adminWelcomeTitle">Welcome, Tanaya Avinash Chhaddiar</h1>
-          <p class="admin-header__subtitle">
-            Review recent sign-ins and see who accessed Plant World.
-          </p>
+        <header class="admin-header admin-header__row">
+          <div>
+            <p class="admin-header__eyebrow">ADMIN PANEL / DASHBOARD</p>
+            <h1 class="admin-header__title" id="adminWelcomeTitle">Admin Dashboard</h1>
+            <p class="admin-header__subtitle">Live platform metrics, Identification Credits usage, API reliability, and plant analytics.</p>
+          </div>
+          <button type="button" class="admin-action-btn" id="refreshDashboardBtn">Refresh Metrics</button>
         </header>
 
-        <!-- KPI Cards Row -->
-        <section class="kpi-grid" aria-label="Login summary metrics">
+        <section class="kpi-grid kpi-grid--4" aria-label="Platform metrics">
           <article class="kpi-card kpi-card--highlight">
-            <div class="kpi-card__top">
-              <span class="kpi-card__label">Login records</span>
-              <svg
-                class="kpi-card__icon"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.9"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="10" />
-                <polyline points="12 6 12 12 16 14" />
-              </svg>
-            </div>
-            <p class="kpi-card__value" id="totalRecordsValue">3</p>
+            <div class="kpi-card__top"><span class="kpi-card__label">Total / Active Users</span></div>
+            <p class="kpi-card__value" id="kpiUsersValue">—</p>
+            <p class="kpi-card__sub" id="kpiUsersSub">Loading...</p>
           </article>
-
           <article class="kpi-card">
-            <div class="kpi-card__top">
-              <span class="kpi-card__label">Unique users</span>
-              <svg
-                class="kpi-card__icon"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.9"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-              </svg>
-            </div>
-            <p class="kpi-card__value" id="uniqueUsersValue">2</p>
+            <div class="kpi-card__top"><span class="kpi-card__label">Identifications &amp; Diagnoses</span></div>
+            <p class="kpi-card__value" id="kpiScansValue">—</p>
+            <p class="kpi-card__sub" id="kpiScansSub">Loading...</p>
           </article>
-
           <article class="kpi-card">
-            <div class="kpi-card__top">
-              <span class="kpi-card__label">Admin logins</span>
-              <svg
-                class="kpi-card__icon"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.9"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
-                <path d="m9 12 2 2 4-4" />
-              </svg>
-            </div>
-            <p class="kpi-card__value" id="adminLoginsValue">2</p>
+            <div class="kpi-card__top"><span class="kpi-card__label">Weekly Credits Consumed</span></div>
+            <p class="kpi-card__value" id="kpiCreditsUsedValue">—</p>
+            <p class="kpi-card__sub" id="kpiCreditsUsedSub">Last 7 days (IST)</p>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-card__top"><span class="kpi-card__label">API Success / Failed</span></div>
+            <p class="kpi-card__value" id="kpiApiSuccessValue">—</p>
+            <p class="kpi-card__sub" id="kpiApiSuccessSub">Loading...</p>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-card__top"><span class="kpi-card__label">Saved Plants &amp; Diseases</span></div>
+            <p class="kpi-card__value" id="kpiSavedValue">—</p>
+            <p class="kpi-card__sub" id="kpiSavedSub">Loading...</p>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-card__top"><span class="kpi-card__label">Active / Completed Reminders</span></div>
+            <p class="kpi-card__value" id="kpiRemindersValue">—</p>
+            <p class="kpi-card__sub" id="kpiRemindersSub">Loading...</p>
           </article>
         </section>
 
-        <!-- User Activity Table Card -->
-        <section class="surface-card activity-card" aria-label="User login activity">
-          <div class="activity-card__header">
-            <h2 class="activity-card__title">User Activity (Login Records)</h2>
-            <span class="records-pill" id="recordsPill">3 records</span>
-          </div>
+        <!-- Dynamic Charts Grid -->
+        <section class="charts-grid" aria-label="Dynamic analytics charts">
+          <article class="surface-card chart-card">
+            <div class="chart-card__header">
+              <h2 class="activity-card__title">Weekly Credit Consumption</h2>
+              <span class="records-pill" id="weeklyChartTotalPill">0 used</span>
+            </div>
+            <div class="chart-card__body" id="weeklyCreditsChart"></div>
+          </article>
 
+          <article class="surface-card chart-card">
+            <div class="chart-card__header">
+              <h2 class="activity-card__title">API Requests (Success vs Failed)</h2>
+              <span class="records-pill" id="apiChartTotalPill">0 calls</span>
+            </div>
+            <div class="chart-card__body" id="apiHealthChart"></div>
+          </article>
+
+          <article class="surface-card chart-card chart-card--wide">
+            <div class="chart-card__header">
+              <h2 class="activity-card__title">Most Frequently Identified Plant Species</h2>
+              <span class="records-pill" id="topSpeciesPill">Top species</span>
+            </div>
+            <div class="chart-card__body" id="topSpeciesChart"></div>
+          </article>
+        </section>
+
+        <section class="surface-card activity-card" aria-label="Registered users summary">
+          <div class="activity-card__header">
+            <h2 class="activity-card__title">Recent Registered Users</h2>
+            <span class="records-pill" id="recordsPill">Loading...</span>
+          </div>
           <div class="activity-table-wrap">
             <table class="activity-table">
               <thead>
                 <tr>
-                  <th scope="col">User ID</th>
-                  <th scope="col">Name</th>
+                  <th scope="col">ID</th>
+                  <th scope="col">User</th>
                   <th scope="col">Role</th>
-                  <th scope="col">Login Time</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Credits</th>
+                  <th scope="col">Last Sign-in</th>
                 </tr>
               </thead>
               <tbody id="activityTableBody"></tbody>
             </table>
           </div>
-
-          <div class="activity-card__footer" id="tableFooterNote">
-            Showing 3 login records
-          </div>
+          <div class="activity-card__footer" id="tableFooterNote">Loading records from Supabase PostgreSQL...</div>
         </section>
       </section>
 
-      <!-- 2. My Garden Backend View -->
-      <section id="view-garden" class="admin-view" data-view="garden" hidden>
+      <!-- 2. Identification Credits Management -->
+      <section id="view-credits" class="admin-view" data-view="credits" hidden>
         <header class="admin-header admin-header__row">
           <div>
-            <p class="admin-header__eyebrow">ADMIN PANEL / MY GARDEN</p>
-            <h1 class="admin-header__title">Garden Collection Records</h1>
-            <p class="admin-header__subtitle">
-              Saved plant records from the Flask database (<code>/plants</code>) and local collection storage.
-            </p>
+            <p class="admin-header__eyebrow">ADMIN PANEL / IDENTIFICATION CREDITS</p>
+            <h1 class="admin-header__title">Identification Credit Management</h1>
+            <p class="admin-header__subtitle">Adjust individual balances, grant temporary bonus credits, set weekly limits, and review ledger history.</p>
           </div>
-          <button type="button" class="admin-action-btn" id="refreshGardenBtn">Refresh Backend</button>
+          <div class="admin-header__actions">
+            <button type="button" class="admin-action-btn" id="refreshCreditsBtn">Refresh</button>
+            <button type="button" class="admin-action-btn admin-action-btn--primary" id="resetAllCreditsBtn">Run Weekly Reset Now</button>
+          </div>
         </header>
 
-        <section class="kpi-grid" aria-label="Garden backend metrics">
-          <article class="kpi-card kpi-card--highlight">
-            <div class="kpi-card__top">
-              <span class="kpi-card__label">Saved plants</span>
+        <section class="surface-card admin-toolbar-card">
+          <div class="admin-toolbar-grid">
+            <div class="admin-field">
+              <label for="creditsSearchInput" class="admin-field__label">Search Users</label>
+              <input type="search" id="creditsSearchInput" class="form-control" placeholder="Search by name or email..." />
             </div>
-            <p class="kpi-card__value" id="gardenTotalValue">0</p>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-card__top">
-              <span class="kpi-card__label">Unique families</span>
+            <div class="admin-field">
+              <label for="creditsFilterSelect" class="admin-field__label">Filter Credits / Status</label>
+              <select id="creditsFilterSelect" class="form-control">
+                <option value="all">All Users</option>
+                <option value="low">Low Credits (1–2 left)</option>
+                <option value="exhausted">Exhausted (0 left)</option>
+                <option value="suspended">Suspended Accounts</option>
+              </select>
             </div>
-            <p class="kpi-card__value" id="gardenFamiliesValue">0</p>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-card__top">
-              <span class="kpi-card__label">Avg. confidence</span>
-            </div>
-            <p class="kpi-card__value" id="gardenAvgConfValue">—</p>
-          </article>
+            <form id="globalLimitForm" class="admin-field admin-field--inline">
+              <div>
+                <label for="globalDefaultLimitInput" class="admin-field__label">Global Default Weekly Limit</label>
+                <input type="number" min="0" id="globalDefaultLimitInput" class="form-control" value="10" required />
+              </div>
+              <button type="submit" class="admin-action-btn admin-action-btn--primary">Update Default</button>
+            </form>
+          </div>
         </section>
 
-        <section class="surface-card activity-card" aria-label="Saved plants backend table">
+        <section class="surface-card activity-card" style="margin-bottom: 22px;" aria-label="User credits table">
           <div class="activity-card__header">
-            <h2 class="activity-card__title">ScannedPlant Database Records</h2>
-            <div class="activity-card__actions">
-              <span class="status-pill status-pill--local" id="gardenSourceBadge">Checking...</span>
-              <span class="records-pill" id="gardenRecordsPill">0 records</span>
-            </div>
+            <h2 class="activity-card__title">User Identification Credit Balances</h2>
+            <span class="records-pill" id="creditsUsersPill">0 users</span>
           </div>
-
           <div class="activity-table-wrap">
             <table class="activity-table">
               <thead>
                 <tr>
                   <th scope="col">ID</th>
-                  <th scope="col">Common Name</th>
-                  <th scope="col">Scientific Name</th>
-                  <th scope="col">Family</th>
-                  <th scope="col">Confidence</th>
-                  <th scope="col">Source</th>
-                </tr>
-              </thead>
-              <tbody id="gardenTableBody"></tbody>
-            </table>
-          </div>
-
-          <div class="activity-card__footer" id="gardenFooterNote">
-            Endpoint: GET /plants
-          </div>
-        </section>
-      </section>
-
-      <!-- 3. Plant Identifier Backend View -->
-      <section id="view-identifier" class="admin-view" data-view="identifier" hidden>
-        <header class="admin-header admin-header__row">
-          <div>
-            <p class="admin-header__eyebrow">ADMIN PANEL / PLANT IDENTIFIER</p>
-            <h1 class="admin-header__title">Plant Identification Engine</h1>
-            <p class="admin-header__subtitle">
-              Monitor the Pl@ntNet identification endpoint (<code>POST /identify</code>), backend health, and latest scan matches.
-            </p>
-          </div>
-          <button type="button" class="admin-action-btn" id="refreshIdentifierBtn">Check Health</button>
-        </header>
-
-        <section class="kpi-grid" aria-label="Identifier backend metrics">
-          <article class="kpi-card kpi-card--highlight">
-            <div class="kpi-card__top">
-              <span class="kpi-card__label">Backend API</span>
-            </div>
-            <p class="kpi-card__value kpi-card__value--sm" id="identifierHealthValue">Checking...</p>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-card__top">
-              <span class="kpi-card__label">Latest scan matches</span>
-            </div>
-            <p class="kpi-card__value" id="identifierMatchesValue">0</p>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-card__top">
-              <span class="kpi-card__label">Top match score</span>
-            </div>
-            <p class="kpi-card__value" id="identifierTopScoreValue">—</p>
-          </article>
-        </section>
-
-        <section class="surface-card activity-card" aria-label="Latest identification results">
-          <div class="activity-card__header">
-            <h2 class="activity-card__title">Latest Identification Matches &amp; Endpoint Info</h2>
-            <span class="records-pill" id="identifierEndpointPill">POST /identify</span>
-          </div>
-
-          <div class="activity-table-wrap">
-            <table class="activity-table">
-              <thead>
-                <tr>
-                  <th scope="col">Rank</th>
-                  <th scope="col">Common Name</th>
-                  <th scope="col">Scientific Name</th>
-                  <th scope="col">Family</th>
-                  <th scope="col">Confidence</th>
-                </tr>
-              </thead>
-              <tbody id="identifierTableBody"></tbody>
-            </table>
-          </div>
-
-          <div class="activity-card__footer" id="identifierFooterNote">
-            Provider: Pl@ntNet v2 API · Max upload: 16 MB · Formats: JPG, PNG, WEBP
-          </div>
-        </section>
-      </section>
-
-      <!-- 4. Disease Detection Backend View -->
-      <section id="view-disease" class="admin-view" data-view="disease" hidden>
-        <header class="admin-header admin-header__row">
-          <div>
-            <p class="admin-header__eyebrow">ADMIN PANEL / DISEASE DETECTION</p>
-            <h1 class="admin-header__title">Disease Detection Engine</h1>
-            <p class="admin-header__subtitle">
-              Backend configuration and health status for Kindwise Crop.health diagnosis (<code>POST /detect_disease</code>).
-            </p>
-          </div>
-          <button type="button" class="admin-action-btn" id="refreshDiseaseBtn">Check Health</button>
-        </header>
-
-        <section class="kpi-grid" aria-label="Disease detection backend metrics">
-          <article class="kpi-card kpi-card--highlight">
-            <div class="kpi-card__top">
-              <span class="kpi-card__label">Diagnostic engine</span>
-            </div>
-            <p class="kpi-card__value kpi-card__value--sm" id="diseaseHealthValue">Checking...</p>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-card__top">
-              <span class="kpi-card__label">Provider</span>
-            </div>
-            <p class="kpi-card__value kpi-card__value--sm">Crop.health</p>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-card__top">
-              <span class="kpi-card__label">Endpoint</span>
-            </div>
-            <p class="kpi-card__value kpi-card__value--sm">POST /detect_disease</p>
-          </article>
-        </section>
-
-        <section class="surface-card activity-card" aria-label="Disease detection pipeline configuration">
-          <div class="activity-card__header">
-            <h2 class="activity-card__title">Backend Diagnostic Pipeline</h2>
-            <span class="records-pill">6 stages</span>
-          </div>
-
-          <div class="activity-table-wrap">
-            <table class="activity-table">
-              <thead>
-                <tr>
-                  <th scope="col">Stage</th>
-                  <th scope="col">Component</th>
+                  <th scope="col">User</th>
                   <th scope="col">Status</th>
+                  <th scope="col">Remaining</th>
+                  <th scope="col">Bonus (Expires Mon IST)</th>
+                  <th scope="col">Weekly Limit</th>
+                  <th scope="col">Next Reset</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="creditsUsersTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="surface-card activity-card" aria-label="Credit transactions history">
+          <div class="activity-card__header">
+            <h2 class="activity-card__title">Credit Transaction History</h2>
+            <span class="records-pill" id="creditsTxPill">0 transactions</span>
+          </div>
+          <div class="activity-table-wrap">
+            <table class="activity-table">
+              <thead>
+                <tr>
+                  <th scope="col">ID</th>
+                  <th scope="col">User</th>
+                  <th scope="col">Action</th>
+                  <th scope="col">Service</th>
+                  <th scope="col">Amount</th>
+                  <th scope="col">Bucket</th>
+                  <th scope="col">Balance After</th>
+                  <th scope="col">Reason</th>
+                  <th scope="col">Time</th>
+                </tr>
+              </thead>
+              <tbody id="creditsTxTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- 3. Users & Account Status -->
+      <section id="view-users" class="admin-view" data-view="users" hidden>
+        <header class="admin-header admin-header__row">
+          <div>
+            <p class="admin-header__eyebrow">ADMIN PANEL / USERS</p>
+            <h1 class="admin-header__title">User Activation &amp; Suspension</h1>
+            <p class="admin-header__subtitle">Activate, suspend, or remove registered accounts. Changes are recorded in Audit Logs.</p>
+          </div>
+          <button type="button" class="admin-action-btn" id="refreshUsersBtn">Refresh Users</button>
+        </header>
+
+        <section class="surface-card activity-card" aria-label="Users directory">
+          <div class="activity-card__header">
+            <h2 class="activity-card__title">All Registered Accounts</h2>
+            <span class="records-pill" id="usersListPill">0 users</span>
+          </div>
+          <div class="activity-table-wrap">
+            <table class="activity-table">
+              <thead>
+                <tr>
+                  <th scope="col">ID</th>
+                  <th scope="col">Name &amp; Email</th>
+                  <th scope="col">Phone</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Credits</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="usersDirectoryTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- 4. Plant Species, Diseases & Care Guidelines -->
+      <section id="view-catalog" class="admin-view" data-view="catalog" hidden>
+        <header class="admin-header admin-header__row">
+          <div>
+            <p class="admin-header__eyebrow">ADMIN PANEL / CATALOG &amp; CARE</p>
+            <h1 class="admin-header__title">Species, Diseases &amp; Care Guidelines</h1>
+            <p class="admin-header__subtitle">Manage plant species metadata, care guidelines, and recorded disease diagnoses.</p>
+          </div>
+          <div class="admin-header__actions">
+            <button type="button" class="admin-action-btn" id="refreshCatalogBtn">Refresh</button>
+            <button type="button" class="admin-action-btn admin-action-btn--primary" id="openAddSpeciesBtn">+ Add Species</button>
+          </div>
+        </header>
+
+        <section class="surface-card activity-card" style="margin-bottom: 22px;" aria-label="Plant species catalog">
+          <div class="activity-card__header">
+            <h2 class="activity-card__title">Plant Species &amp; Care Guidelines</h2>
+            <span class="records-pill" id="speciesPill">0 species</span>
+          </div>
+          <div class="activity-table-wrap">
+            <table class="activity-table">
+              <thead>
+                <tr>
+                  <th scope="col">ID</th>
+                  <th scope="col">Scientific Name</th>
+                  <th scope="col">Common Name</th>
+                  <th scope="col">Family</th>
+                  <th scope="col">Care Guide</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="speciesTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="surface-card activity-card" aria-label="Disease diagnosis records">
+          <div class="activity-card__header">
+            <h2 class="activity-card__title">Disease Diagnosis Catalog &amp; Records</h2>
+            <span class="records-pill" id="diseasesCatalogPill">0 records</span>
+          </div>
+          <div class="activity-table-wrap">
+            <table class="activity-table">
+              <thead>
+                <tr>
+                  <th scope="col">ID</th>
+                  <th scope="col">Disease</th>
+                  <th scope="col">Crop / Health</th>
+                  <th scope="col">Risk</th>
+                  <th scope="col">Confidence</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="diseasesCatalogTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- 5. Identification/Diagnosis History, API Monitoring & CSV Exports -->
+      <section id="view-monitoring" class="admin-view" data-view="monitoring" hidden>
+        <header class="admin-header admin-header__row">
+          <div>
+            <p class="admin-header__eyebrow">ADMIN PANEL / HISTORY &amp; MONITORING</p>
+            <h1 class="admin-header__title">API Monitoring, History &amp; CSV Reports</h1>
+            <p class="admin-header__subtitle">Monitor Pl@ntNet and Crop.health API calls, browse scan/diagnosis history, and download CSV reports.</p>
+          </div>
+          <button type="button" class="admin-action-btn" id="refreshMonitoringBtn">Refresh</button>
+        </header>
+
+        <section class="surface-card admin-toolbar-card">
+          <div class="export-bar">
+            <span class="admin-field__label" style="margin: 0;">Export CSV Reports:</span>
+            <button type="button" class="admin-action-btn" data-export-report="users">Users CSV</button>
+            <button type="button" class="admin-action-btn" data-export-report="credits">Credits CSV</button>
+            <button type="button" class="admin-action-btn" data-export-report="scans">Scans CSV</button>
+            <button type="button" class="admin-action-btn" data-export-report="diagnoses">Diagnoses CSV</button>
+            <button type="button" class="admin-action-btn" data-export-report="api_usage">API Usage CSV</button>
+            <button type="button" class="admin-action-btn" data-export-report="audit_logs">Audit Logs CSV</button>
+            <button type="button" class="admin-action-btn" data-export-report="feedback">Feedback CSV</button>
+          </div>
+        </section>
+
+        <section class="surface-card activity-card" style="margin-bottom: 22px;" aria-label="API Usage Monitoring">
+          <div class="activity-card__header">
+            <h2 class="activity-card__title">API Usage Monitoring</h2>
+            <span class="records-pill" id="apiLogsPill">0 logs</span>
+          </div>
+          <div class="activity-table-wrap">
+            <table class="activity-table">
+              <thead>
+                <tr>
+                  <th scope="col">ID</th>
+                  <th scope="col">Endpoint</th>
+                  <th scope="col">Provider</th>
+                  <th scope="col">User</th>
+                  <th scope="col">HTTP</th>
+                  <th scope="col">Outcome</th>
+                  <th scope="col">Credit</th>
+                  <th scope="col">Latency</th>
+                  <th scope="col">Time</th>
+                </tr>
+              </thead>
+              <tbody id="apiLogsTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="surface-card activity-card" aria-label="Identification history">
+          <div class="activity-card__header">
+            <h2 class="activity-card__title">Plant Identification History</h2>
+            <span class="records-pill" id="scansHistoryPill">0 scans</span>
+          </div>
+          <div class="activity-table-wrap">
+            <table class="activity-table">
+              <thead>
+                <tr>
+                  <th scope="col">ID</th>
+                  <th scope="col">User</th>
+                  <th scope="col">Common Name</th>
+                  <th scope="col">Scientific Name</th>
+                  <th scope="col">Confidence</th>
+                  <th scope="col">Identified At</th>
+                </tr>
+              </thead>
+              <tbody id="scansHistoryTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- 6. User Feedback & Announcements -->
+      <section id="view-feedback" class="admin-view" data-view="feedback" hidden>
+        <header class="admin-header admin-header__row">
+          <div>
+            <p class="admin-header__eyebrow">ADMIN PANEL / FEEDBACK &amp; NOTICES</p>
+            <h1 class="admin-header__title">User Feedback &amp; Announcements</h1>
+            <p class="admin-header__subtitle">Manage user Contact Us inquiries and publish active announcements to GreenGuard pages.</p>
+          </div>
+          <button type="button" class="admin-action-btn" id="refreshFeedbackBtn">Refresh</button>
+        </header>
+
+        <section class="surface-card admin-toolbar-card" style="margin-bottom: 22px;">
+          <h2 class="activity-card__title" style="margin-bottom: 12px;">Publish Announcement</h2>
+          <form id="announcementForm" class="admin-form-grid">
+            <div class="admin-field">
+              <label for="annTitleInput" class="admin-field__label">Title</label>
+              <input type="text" id="annTitleInput" class="form-control" placeholder="e.g. Scheduled Weekly Credit Reset" required />
+            </div>
+            <div class="admin-field">
+              <label for="annLevelSelect" class="admin-field__label">Level</label>
+              <select id="annLevelSelect" class="form-control">
+                <option value="info">Info</option>
+                <option value="warning">Warning</option>
+                <option value="maintenance">Maintenance</option>
+              </select>
+            </div>
+            <div class="admin-field admin-field--wide">
+              <label for="annMessageInput" class="admin-field__label">Message</label>
+              <input type="text" id="annMessageInput" class="form-control" placeholder="Message shown to users..." required />
+            </div>
+            <div>
+              <button type="submit" class="admin-action-btn admin-action-btn--primary">Publish</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="surface-card activity-card" style="margin-bottom: 22px;" aria-label="Announcements list">
+          <div class="activity-card__header">
+            <h2 class="activity-card__title">Announcements</h2>
+            <span class="records-pill" id="announcementsPill">0 notices</span>
+          </div>
+          <div class="activity-table-wrap">
+            <table class="activity-table">
+              <thead>
+                <tr>
+                  <th scope="col">ID</th>
+                  <th scope="col">Title &amp; Message</th>
+                  <th scope="col">Level</th>
+                  <th scope="col">Active</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="announcementsTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="surface-card activity-card" aria-label="User feedback messages">
+          <div class="activity-card__header">
+            <h2 class="activity-card__title">User Feedback &amp; Contact Messages</h2>
+            <span class="records-pill" id="feedbackPill">0 messages</span>
+          </div>
+          <div class="activity-table-wrap">
+            <table class="activity-table">
+              <thead>
+                <tr>
+                  <th scope="col">ID</th>
+                  <th scope="col">From</th>
+                  <th scope="col">Topic</th>
+                  <th scope="col">Message</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="feedbackTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- 7. Audit Logs & System Settings -->
+      <section id="view-settings" class="admin-view" data-view="settings" hidden>
+        <header class="admin-header admin-header__row">
+          <div>
+            <p class="admin-header__eyebrow">ADMIN PANEL / AUDIT &amp; SETTINGS</p>
+            <h1 class="admin-header__title">System Settings &amp; Audit Logs</h1>
+            <p class="admin-header__subtitle">Configure maintenance mode, global Identification Credits defaults, and review immutable admin audit logs.</p>
+          </div>
+          <button type="button" class="admin-action-btn" id="refreshSettingsBtn">Refresh</button>
+        </header>
+
+        <section class="surface-card admin-toolbar-card" style="margin-bottom: 22px;">
+          <h2 class="activity-card__title" style="margin-bottom: 12px;">System Settings &amp; Maintenance Mode</h2>
+          <form id="systemSettingsForm" class="admin-form-grid">
+            <div class="admin-field">
+              <label for="settingsDefaultCreditsInput" class="admin-field__label">Default Weekly Identification Credits</label>
+              <input type="number" min="0" id="settingsDefaultCreditsInput" class="form-control" value="10" required />
+            </div>
+            <div class="admin-field">
+              <label class="admin-field__label" for="settingsMaintenanceToggle">Maintenance Mode</label>
+              <label class="admin-checkbox-row">
+                <input type="checkbox" id="settingsMaintenanceToggle" />
+                <span>Pause plant identification &amp; diagnosis for non-admins</span>
+              </label>
+            </div>
+            <div class="admin-field admin-field--wide">
+              <label for="settingsMaintenanceMsgInput" class="admin-field__label">Maintenance Banner Message</label>
+              <input type="text" id="settingsMaintenanceMsgInput" class="form-control" required />
+            </div>
+            <div>
+              <button type="submit" class="admin-action-btn admin-action-btn--primary">Save System Settings</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="surface-card activity-card" aria-label="Admin audit logs">
+          <div class="activity-card__header">
+            <h2 class="activity-card__title">Admin Audit Logs</h2>
+            <span class="records-pill" id="auditLogsPill">0 entries</span>
+          </div>
+          <div class="activity-table-wrap">
+            <table class="activity-table">
+              <thead>
+                <tr>
+                  <th scope="col">ID</th>
+                  <th scope="col">Admin</th>
+                  <th scope="col">Action</th>
+                  <th scope="col">Target</th>
                   <th scope="col">Details</th>
+                  <th scope="col">Timestamp</th>
                 </tr>
               </thead>
-              <tbody id="diseaseTableBody"></tbody>
+              <tbody id="auditLogsTableBody"></tbody>
             </table>
-          </div>
-
-          <div class="activity-card__footer" id="diseaseFooterNote">
-            Endpoint: POST /detect_disease · Provider: Kindwise Crop.health API v1
-          </div>
-        </section>
-      </section>
-
-      <!-- 5. Reminders Backend View -->
-      <section id="view-reminders" class="admin-view" data-view="reminders" hidden>
-        <header class="admin-header admin-header__row">
-          <div>
-            <p class="admin-header__eyebrow">ADMIN PANEL / REMINDERS</p>
-            <h1 class="admin-header__title">Care Reminders &amp; Dispatch</h1>
-            <p class="admin-header__subtitle">
-              Inspect scheduled plant care tasks and trigger backend email dispatch (<code>GET /send_reminders</code>).
-            </p>
-          </div>
-          <button type="button" class="admin-action-btn" id="triggerRemindersBtn">Run /send_reminders</button>
-        </header>
-
-        <section class="kpi-grid" aria-label="Reminders backend metrics">
-          <article class="kpi-card kpi-card--highlight">
-            <div class="kpi-card__top">
-              <span class="kpi-card__label">Total reminders</span>
-            </div>
-            <p class="kpi-card__value" id="remindersTotalValue">0</p>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-card__top">
-              <span class="kpi-card__label">Pending tasks</span>
-            </div>
-            <p class="kpi-card__value" id="remindersPendingValue">0</p>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-card__top">
-              <span class="kpi-card__label">Completed tasks</span>
-            </div>
-            <p class="kpi-card__value" id="remindersDoneValue">0</p>
-          </article>
-        </section>
-
-        <section class="surface-card activity-card" aria-label="Reminders backend table">
-          <div class="activity-card__header">
-            <h2 class="activity-card__title">Scheduled Care Reminders</h2>
-            <span class="records-pill" id="remindersPill">0 tasks</span>
-          </div>
-
-          <div class="activity-table-wrap">
-            <table class="activity-table">
-              <thead>
-                <tr>
-                  <th scope="col">ID</th>
-                  <th scope="col">Plant Name</th>
-                  <th scope="col">Care Type</th>
-                  <th scope="col">Due Date</th>
-                  <th scope="col">Status</th>
-                </tr>
-              </thead>
-              <tbody id="remindersTableBody"></tbody>
-            </table>
-          </div>
-
-          <div class="activity-card__footer" id="remindersFooterNote">
-            Endpoint: GET /send_reminders · Storage: plantWorld_careReminders
           </div>
         </section>
       </section>
     </main>
+  </div>
+
+  <!-- Credit Adjustment Modal -->
+  <div id="creditAdjustModal" class="admin-modal" hidden role="dialog" aria-modal="true" aria-labelledby="creditModalTitle">
+    <div class="admin-modal__card">
+      <h2 id="creditModalTitle" class="activity-card__title">Adjust Identification Credits</h2>
+      <p id="creditModalSubtitle" class="admin-header__subtitle" style="margin: 6px 0 14px;"></p>
+      <form id="creditAdjustForm" class="admin-modal__form">
+        <input type="hidden" id="creditModalUserId" />
+        <div class="admin-field">
+          <label for="creditOpSelect" class="admin-field__label">Operation</label>
+          <select id="creditOpSelect" class="form-control">
+            <option value="increase">Increase Weekly Credits</option>
+            <option value="decrease">Decrease Credits</option>
+            <option value="bonus">Grant Temporary Bonus (Expires Mon 12 AM IST)</option>
+            <option value="reset">Reset to Weekly Limit (Expires Bonus)</option>
+          </select>
+        </div>
+        <div class="admin-field" id="creditAmountGroup">
+          <label for="creditAmountInput" class="admin-field__label">Amount</label>
+          <input type="number" min="1" id="creditAmountInput" class="form-control" value="5" required />
+        </div>
+        <div class="admin-field">
+          <label for="creditReasonInput" class="admin-field__label">Reason (Required)</label>
+          <textarea id="creditReasonInput" class="form-control" rows="2" placeholder="Explain why credits are being adjusted..." required></textarea>
+        </div>
+        <div class="admin-modal__actions">
+          <button type="button" class="admin-action-btn" id="creditModalCancelBtn">Cancel</button>
+          <button type="submit" class="admin-action-btn admin-action-btn--primary">Apply Adjustment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Individual Weekly Limit Modal -->
+  <div id="creditLimitModal" class="admin-modal" hidden role="dialog" aria-modal="true" aria-labelledby="limitModalTitle">
+    <div class="admin-modal__card">
+      <h2 id="limitModalTitle" class="activity-card__title">Set Weekly Credit Limit</h2>
+      <p id="limitModalSubtitle" class="admin-header__subtitle" style="margin: 6px 0 14px;"></p>
+      <form id="creditLimitForm" class="admin-modal__form">
+        <input type="hidden" id="limitModalUserId" />
+        <div class="admin-field">
+          <label for="limitValueInput" class="admin-field__label">Custom Weekly Limit (leave empty for Global Default)</label>
+          <input type="number" min="0" id="limitValueInput" class="form-control" placeholder="Use global default" />
+        </div>
+        <label class="admin-checkbox-row">
+          <input type="checkbox" id="limitApplyNowCheck" />
+          <span>Apply new limit to remaining balance immediately</span>
+        </label>
+        <div class="admin-field">
+          <label for="limitReasonInput" class="admin-field__label">Reason</label>
+          <input type="text" id="limitReasonInput" class="form-control" value="Admin adjusted weekly limit" required />
+        </div>
+        <div class="admin-modal__actions">
+          <button type="button" class="admin-action-btn" id="limitModalCancelBtn">Cancel</button>
+          <button type="submit" class="admin-action-btn admin-action-btn--primary">Save Limit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Species & Care Modal -->
+  <div id="speciesCareModal" class="admin-modal" hidden role="dialog" aria-modal="true" aria-labelledby="speciesModalTitle">
+    <div class="admin-modal__card">
+      <h2 id="speciesModalTitle" class="activity-card__title">Manage Species &amp; Care Guideline</h2>
+      <form id="speciesCareForm" class="admin-modal__form">
+        <input type="hidden" id="speciesModalPlantId" />
+        <div class="admin-form-grid">
+          <div class="admin-field">
+            <label for="spSciInput" class="admin-field__label">Scientific Name</label>
+            <input type="text" id="spSciInput" class="form-control" required />
+          </div>
+          <div class="admin-field">
+            <label for="spCommonInput" class="admin-field__label">Common Name</label>
+            <input type="text" id="spCommonInput" class="form-control" />
+          </div>
+          <div class="admin-field">
+            <label for="spFamilyInput" class="admin-field__label">Family</label>
+            <input type="text" id="spFamilyInput" class="form-control" />
+          </div>
+          <div class="admin-field">
+            <label for="spWaterInput" class="admin-field__label">Watering</label>
+            <input type="text" id="spWaterInput" class="form-control" placeholder="Every 5-7 days" />
+          </div>
+          <div class="admin-field">
+            <label for="spSunInput" class="admin-field__label">Sunlight</label>
+            <input type="text" id="spSunInput" class="form-control" placeholder="Bright indirect" />
+          </div>
+          <div class="admin-field">
+            <label for="spSoilInput" class="admin-field__label">Soil Type</label>
+            <input type="text" id="spSoilInput" class="form-control" placeholder="Well-draining" />
+          </div>
+        </div>
+        <div class="admin-field">
+          <label for="spNotesInput" class="admin-field__label">Care Notes</label>
+          <textarea id="spNotesInput" class="form-control" rows="2"></textarea>
+        </div>
+        <div class="admin-modal__actions">
+          <button type="button" class="admin-action-btn" id="speciesModalCancelBtn">Cancel</button>
+          <button type="submit" class="admin-action-btn admin-action-btn--primary">Save Species &amp; Care</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirmation Dialog Modal -->
+  <div id="adminConfirmModal" class="admin-modal" hidden role="alertdialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="admin-modal__card admin-modal__card--sm">
+      <h2 id="confirmModalTitle" class="activity-card__title">Confirm Action</h2>
+      <p id="confirmModalMessage" class="admin-header__subtitle" style="margin: 8px 0 18px;"></p>
+      <div class="admin-modal__actions">
+        <button type="button" class="admin-action-btn" id="confirmModalCancelBtn">Cancel</button>
+        <button type="button" class="admin-action-btn admin-action-btn--danger" id="confirmModalProceedBtn">Confirm</button>
+      </div>
+    </div>
   </div>
 
   <script src="js/api-config.js"></script>
