@@ -615,6 +615,38 @@ def add_to_garden():
         except Exception as exc:
             return jsonify({"error": f"Image upload failed: {exc}"}), 502
 
+    raw_append_id = data.get("append_to_id")
+    if raw_append_id not in (None, "", "null", "undefined"):
+        try:
+            append_id = int(raw_append_id)
+        except (TypeError, ValueError):
+            return jsonify({"error": "Invalid append_to_id."}), 400
+
+        existing = db.session.get(SavedPlant, append_id)
+        if existing is None or existing.user_id != g.current_user.id:
+            return jsonify({"error": "Existing plant card not found."}), 404
+
+        if scanned_plant_id is not None:
+            existing.scanned_plant_id = scanned_plant_id
+        if confidence is not None:
+            existing.confidence = confidence
+        if ident_json is not None:
+            existing.identification_details = ident_json
+        if image_path:
+            existing.image_path = image_path
+
+        conf_note = f" ({confidence:.1f}% confidence)" if confidence is not None else ""
+        append_note = f"Rescanned on {date.today().isoformat()}{conf_note}."
+        if notes:
+            append_note = f"{append_note} {notes}"
+        existing.notes = f"{existing.notes}\n{append_note}".strip() if existing.notes else append_note
+
+        db.session.commit()
+        return jsonify({
+            "message": "Appended scan to existing plant card.",
+            "plant": _serialize_saved_plant(existing),
+        }), 200
+
     plant = upsert_plant_species(
         scientific_name=scientific_name or common_name,
         common_name=common_name or scientific_name,
