@@ -905,6 +905,317 @@ def test_auth_register_with_phone_and_validation(client):
     assert me_resp.get_json()["user"]["phone"] == "+91 9876543210"
 
 
+def test_weekly_credits_deduction_failure_release_and_exhaustion(client, monkeypatch):
+    monkeypatch.setenv("PLANTNET_API_KEY", "test-plantnet-key")
+    headers, user = _register_and_get_headers(client, "Credit User", "credits@example.com")
+
+    # Starts with 10 Identification Credits by default
+    c_resp = client.get("/api/credits", headers=headers)
+    assert c_resp.status_code == 200
+    assert c_resp.get_json()["credits"]["remaining"] == 10
+    assert c_resp.get_json()["credits"]["weekly_limit"] == 10
+
+    # Successful plant identification deducts 1 credit (9 remaining)
+    ok_plant = MagicMock()
+    ok_plant.status_code = 200
+    ok_plant.json.return_value = {
+        "results": [
+            {
+                "score": 0.9,
+                "species": {
+                    "commonNames": ["Snake Plant"],
+                    "scientificNameWithoutAuthor": "Dracaena trifasciata",
+                    "family": {"scientificNameWithoutAuthor": "Asparagaceae"},
+                    "genus": {"scientificNameWithoutAuthor": "Dracaena"},
+                },
+            }
+        ]
+    }
+    with patch("backend.app.requests.post", return_value=ok_plant):
+        r1 = client.post(
+            "/identify",
+            data={"plant_image": (io.BytesIO(b"jpeg-bytes"), "leaf.jpg")},
+            headers=headers,
+            content_type="multipart/form-data",
+        )
+    assert r1.status_code == 200
+    assert r1.get_json()["credits"]["remaining"] == 9
+
+    # Failed API call (502/network error) releases reserved credit (stays 9)
+    with patch("backend.app.requests.post", side_effect=backend_app.requests.exceptions.Timeout("boom")):
+        r_fail = client.post(
+            "/identify",
+            data={"plant_image": (io.BytesIO(b"jpeg-bytes"), "leaf.jpg")},
+            headers=headers,
+            content_type="multipart/form-data",
+        )
+    assert r_fail.status_code == 502
+    assert r_fail.get_json()["credits"]["remaining"] == 9
+
+    # Failed disease diagnosis (non-plant 400) does NOT deduct credit (stays 9)
+    non_plant = MagicMock()
+    non_plant.status_code = 200
+    non_plant.json.return_value = {"result": {"is_plant": {"binary": False}}}
+    with patch("backend.app.requests.post", return_value=non_plant):
+        r_d_fail = client.post(
+            "/detect_disease",
+            data={"plant_image": (io.BytesIO(b"jpeg-bytes"), "desk.jpg")},
+            headers=headers,
+            content_type="multipart/form-data",
+        )
+    assert r_d_fail.status_code == 400
+    assert r_d_fail.get_json()["credits"]["remaining"] == 9
+
+    # Successful disease diagnosis shares the same balance and deducts 1 credit (8 remaining)
+    ok_diag = MagicMock()
+    ok_diag.status_code = 200
+    ok_diag.json.return_value = {
+        "result": {
+            "is_plant": {"binary": True},
+            "crop": {"suggestions": [{"name": "Tomato"}]},
+            "disease": {
+                "suggestions": [
+                    {
+                        "name": "Leaf Mold",
+                        "scientific_name": "Passalora fulva",
+                        "probability": 0.78,
+                        "details": {"type": "Fungi"},
+                    }
+                ]
+            },
+        }
+    }
+    with patch("backend.app.requests.post", return_value=ok_diag):
+        r_d_ok = client.post(
+            "/detect_disease",
+            data={"plant_image": (io.BytesIO(b"jpeg-bytes"), "tomato.jpg")},
+            headers=headers,
+            content_type="multipart/form-data",
+        )
+    assert r_d_ok.status_code == 200
+    assert r_d_ok.get_json()["credits"]["remaining"] == 8
+
+    # Exhaust credits -> both /identify and /detect_disease blocked (402), while garden & reminders still work
+    with backend_app.app.app_context():
+        u = db.session.get(User, user["id"])
+        u.credits_remaining = 0
+        u.bonus_credits = 0
+        db.session.commit()
+
+    exhausted_id = client.post(
+        "/identify",
+        data={"plant_image": (io.BytesIO(b"jpeg-bytes"), "leaf.jpg")},
+        headers=headers,
+        content_type="multipart/form-data",
+    )
+    assert exhausted_id.status_code == 402
+    assert "0 identification credits remaining" in exhausted_id.get_json()["error"].lower()
+    assert exhausted_id.get_json()["credits"]["exhausted"] is True
+
+    exhausted_dis = client.post(
+        "/detect_disease",
+        data={"plant_image": (io.BytesIO(b"jpeg-bytes"), "leaf.jpg")},
+        headers=headers,
+        content_type="multipart/form-data",
+    )
+    assert exhausted_dis.status_code == 402
+
+    # Saved plants, saved diseases, care guides, and reminders remain unrestricted
+    g_resp = client.post(
+        "/api/garden",
+        headers=headers,
+        json={"common_name": "Snake Plant", "scientific_name": "Dracaena trifasciata"},
+    )
+    assert g_resp.status_code == 201
+    assert client.get("/api/garden", headers=headers).status_code == 200
+    assert client.get("/api/diseases/saved", headers=headers).status_code == 200
+    assert client.get("/api/reminders", headers=headers).status_code == 200
+
+
+def test_weekly_credits_monday_ist_reset_and_bonus_expiration(client):
+    from datetime import datetime, timezone
+
+    from backend.credits import (
+        IST_TZ,
+        get_next_monday_ist_utc,
+        sync_user_weekly_credits_if_due,
+    )
+
+    # Sunday 2026-12-27 23:00 IST -> next Monday reset is 2026-12-28 00:00 IST (18:30 UTC Dec 27)
+    sun_ist = datetime(2026, 12, 27, 23, 0, tzinfo=IST_TZ)
+    expected_mon_utc = datetime(2026, 12, 28, 0, 0, tzinfo=IST_TZ).astimezone(timezone.utc)
+    assert get_next_monday_ist_utc(sun_ist.astimezone(timezone.utc)) == expected_mon_utc
+
+    _, user_data = _register_and_get_headers(client, "Reset User", "resetweek@example.com")
+    with backend_app.app.app_context():
+        u = db.session.get(User, user_data["id"])
+        u.credits_remaining = 4  # unused credits must NOT carry forward
+        u.bonus_credits = 3  # temporary bonus MUST expire at reset
+        u.weekly_credit_limit = 12
+        u.next_credit_reset_at = expected_mon_utc
+        db.session.commit()
+
+        # Before Monday 12:00 AM IST -> no reset
+        did_before = sync_user_weekly_credits_if_due(
+            u, now_utc=datetime(2026, 12, 27, 18, 29, tzinfo=timezone.utc)
+        )
+        assert did_before is False
+        assert u.credits_remaining == 4
+        assert u.bonus_credits == 3
+
+        # At Monday 12:00 AM IST -> resets to assigned limit (12) and expires bonus (0)
+        did_after = sync_user_weekly_credits_if_due(u, now_utc=expected_mon_utc)
+        assert did_after is True
+        assert u.credits_remaining == 12
+        assert u.bonus_credits == 0
+
+
+def test_concurrent_credit_reservations_prevent_overdraft(client):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from backend.credits import release_credit_reservation, reserve_credit
+
+    _, user_data = _register_and_get_headers(client, "Race User", "race@example.com")
+    uid = user_data["id"]
+
+    with backend_app.app.app_context():
+        u = db.session.get(User, uid)
+        u.credits_remaining = 2
+        u.bonus_credits = 0
+        db.session.commit()
+
+    def attempt(_idx):
+        with backend_app.app.app_context():
+            return reserve_credit(uid, "identify")
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        outcomes = list(pool.map(attempt, range(6)))
+
+    succeeded = [tx_id for tx_id, err in outcomes if tx_id is not None]
+    exhausted = [err for tx_id, err in outcomes if err == "exhausted"]
+    assert len(succeeded) == 2
+    assert len(exhausted) == 4
+
+    with backend_app.app.app_context():
+        u = db.session.get(User, uid)
+        assert u.credits_remaining == 0
+        assert u.bonus_credits == 0
+        # Double release must only refund once
+        assert release_credit_reservation(succeeded[0], reason="test release") is True
+        assert release_credit_reservation(succeeded[0], reason="duplicate release") is False
+        db.session.expire_all()
+        assert db.session.get(User, uid).credits_remaining == 1
+
+
+def test_admin_credit_management_controls_and_unauthorized_access(client):
+    # Unauthenticated access must be rejected (401)
+    assert client.get("/api/admin/analytics").status_code == 401
+    assert client.get("/api/admin/credits").status_code == 401
+
+    user_headers, regular_user = _register_and_get_headers(client, "Regular", "reg@example.com")
+    admin_headers, _ = _register_and_get_headers(
+        client, "Boss Admin", "boss@example.com", role="admin"
+    )
+    client.post("/api/auth/logout")  # Clear session cookie so auth relies strictly on Bearer headers
+
+    # Unauthorized non-admin access must be rejected (401/403)
+    assert client.get("/api/admin/analytics").status_code == 401
+    assert client.get("/api/admin/analytics", headers=user_headers).status_code == 403
+    assert client.get("/api/admin/credits", headers=user_headers).status_code == 403
+    assert client.patch("/api/admin/settings", headers=user_headers, json={"maintenance_mode": True}).status_code == 403
+
+    # Manual adjustment requires a reason
+    no_reason = client.post(
+        f"/api/admin/credits/{regular_user['id']}/adjust",
+        headers=admin_headers,
+        json={"operation": "increase", "amount": 2, "reason": ""},
+    )
+    assert no_reason.status_code == 400
+
+    # Negative resulting balance prevented
+    too_much_deduct = client.post(
+        f"/api/admin/credits/{regular_user['id']}/adjust",
+        headers=admin_headers,
+        json={"operation": "decrease", "amount": 99, "reason": "Test overdraft guard"},
+    )
+    assert too_much_deduct.status_code == 400
+
+    # Grant temporary bonus credits + update weekly limit + global default
+    bonus_resp = client.post(
+        f"/api/admin/credits/{regular_user['id']}/adjust",
+        headers=admin_headers,
+        json={"operation": "bonus", "amount": 4, "reason": "Beta tester bonus"},
+    )
+    assert bonus_resp.status_code == 200
+    assert bonus_resp.get_json()["credits"]["bonus_credits"] == 4
+    assert bonus_resp.get_json()["credits"]["remaining"] == 14
+
+    limit_resp = client.patch(
+        f"/api/admin/credits/{regular_user['id']}/limit",
+        headers=admin_headers,
+        json={"weekly_credit_limit": 15, "reason": "Power user tier"},
+    )
+    assert limit_resp.status_code == 200
+    assert limit_resp.get_json()["credits"]["weekly_limit"] == 15
+
+    # Suspend user -> blocks /api/auth/login and /api/auth/me
+    susp_resp = client.patch(
+        f"/api/admin/users/{regular_user['id']}/status",
+        headers=admin_headers,
+        json={"account_status": "suspended", "reason": "Abuse check"},
+    )
+    assert susp_resp.status_code == 200
+    assert client.get("/api/auth/me", headers=user_headers).status_code == 403
+    assert (
+        client.post(
+            "/api/auth/login",
+            json={"email": "reg@example.com", "password": "password123"},
+        ).status_code
+        == 403
+    )
+
+    # Reactivate user
+    assert (
+        client.patch(
+            f"/api/admin/users/{regular_user['id']}/status",
+            headers=admin_headers,
+            json={"account_status": "active", "reason": "Cleared"},
+        ).status_code
+        == 200
+    )
+
+    # Announcements, settings/maintenance mode, analytics, CSV export, and audit logs
+    ann_resp = client.post(
+        "/api/admin/announcements",
+        headers=admin_headers,
+        json={"title": "Weekly Reset", "message": "Every Monday 12:00 AM IST", "level": "info"},
+    )
+    assert ann_resp.status_code == 201
+    assert len(client.get("/api/system/status").get_json()["announcements"]) == 1
+
+    maint_resp = client.patch(
+        "/api/admin/settings",
+        headers=admin_headers,
+        json={"maintenance_mode": True, "default_weekly_credits": 12},
+    )
+    assert maint_resp.status_code == 200
+    assert client.post("/identify", headers=user_headers).status_code == 503
+    client.patch("/api/admin/settings", headers=admin_headers, json={"maintenance_mode": False})
+
+    analytics = client.get("/api/admin/analytics", headers=admin_headers)
+    assert analytics.status_code == 200
+    assert analytics.get_json()["users"]["total"] == 2
+
+    csv_resp = client.get("/api/admin/export/users", headers=admin_headers)
+    assert csv_resp.status_code == 200
+    assert "text/csv" in csv_resp.content_type
+    assert "reg@example.com" in csv_resp.get_data(as_text=True)
+
+    audit_resp = client.get("/api/admin/audit-logs", headers=admin_headers)
+    assert audit_resp.status_code == 200
+    assert len(audit_resp.get_json()["logs"]) >= 5
+
+
 @pytest.mark.skipif(
     os.environ.get("RUN_LIVE_SUPABASE_TESTS") != "1" or not os.environ.get("DATABASE_URL"),
     reason="Requires live Supabase DATABASE_URL and RUN_LIVE_SUPABASE_TESTS=1",
