@@ -26,6 +26,13 @@
   const otherMatchesSection = document.querySelector('.other-matches');
   const otherMatchesGrid = document.querySelector('.other-matches__grid');
   const resultsBanner = document.getElementById('resultsBanner');
+  const duplicatePlantModal = document.getElementById('duplicatePlantModal');
+  const duplicateModalDesc = document.getElementById('duplicateModalDesc');
+  const appendExistingBtn = document.getElementById('appendExistingBtn');
+  const createNewCardBtn = document.getElementById('createNewCardBtn');
+  const cancelDuplicateBtn = document.getElementById('cancelDuplicateBtn');
+
+  let cachedGardenPlants = [];
 
   function readStorage(key, fallback) {
     try {
@@ -242,6 +249,7 @@
         return {};
       });
       const plants = Array.isArray(data.plants) ? data.plants : [];
+      cachedGardenPlants = plants;
       getSaveButtons().forEach(function (btn) {
         const sci = (btn.getAttribute('data-plant-scientific') || '').toLowerCase();
         const match = plants.find(function (p) {
@@ -257,7 +265,61 @@
     }
   }
 
-  async function savePlantToBackend(plantData, isTopMatch) {
+  async function fetchExistingMatch(plantData) {
+    if (!apiConfig || !apiConfig.getToken() || apiConfig.isHostedWithoutBackend()) {
+      return null;
+    }
+    try {
+      const res = await apiConfig.authFetch('/api/garden');
+      if (res.ok) {
+        const data = await res.json().catch(function () { return {}; });
+        if (Array.isArray(data.plants)) {
+          cachedGardenPlants = data.plants;
+        }
+      }
+    } catch (_) {
+      // Fallback to cachedGardenPlants
+    }
+    const targetSci = String(plantData.scientific || '').trim().toLowerCase();
+    const targetName = String(plantData.name || '').trim().toLowerCase();
+    return cachedGardenPlants.find(function (p) {
+      const pSci = String(p.scientific_name || '').trim().toLowerCase();
+      const pName = String(p.common_name || '').trim().toLowerCase();
+      return (targetSci && pSci === targetSci) || (targetName && pName === targetName);
+    }) || null;
+  }
+
+  function askDuplicateAction(plantData, existingPlant) {
+    if (!duplicatePlantModal || !appendExistingBtn || !createNewCardBtn || !cancelDuplicateBtn) {
+      return Promise.resolve('new');
+    }
+    if (duplicateModalDesc) {
+      const existingName = existingPlant.nickname || existingPlant.common_name || plantData.name;
+      duplicateModalDesc.textContent =
+        existingName +
+        ' is already saved in My Garden. Would you like to append this scan to the existing card or create a new card?';
+    }
+    duplicatePlantModal.hidden = false;
+
+    return new Promise(function (resolve) {
+      function cleanup(choice) {
+        duplicatePlantModal.hidden = true;
+        appendExistingBtn.removeEventListener('click', onAppend);
+        createNewCardBtn.removeEventListener('click', onNew);
+        cancelDuplicateBtn.removeEventListener('click', onCancel);
+        resolve(choice);
+      }
+      function onAppend() { cleanup('append'); }
+      function onNew() { cleanup('new'); }
+      function onCancel() { cleanup('cancel'); }
+
+      appendExistingBtn.addEventListener('click', onAppend);
+      createNewCardBtn.addEventListener('click', onNew);
+      cancelDuplicateBtn.addEventListener('click', onCancel);
+    });
+  }
+
+  async function savePlantToBackend(plantData, isTopMatch, appendToId) {
     if (!apiConfig || !apiConfig.getToken()) {
       throw new Error('Please sign in first to save plants to My Garden.');
     }
@@ -273,6 +335,9 @@
     formData.append('family', plantData.family || '');
     formData.append('genus', plantData.genus || '');
     formData.append('confidence', plantData.confidence || '0');
+    if (appendToId) {
+      formData.append('append_to_id', String(appendToId));
+    }
 
     if (isTopMatch && identifiedResults && identifiedResults.scanId) {
       formData.append('scanned_plant_id', String(identifiedResults.scanId));
@@ -373,19 +438,36 @@
         setButtonSavedState(btn, null);
         showBanner(name + ' removed from My Garden.', 'success');
       } else {
+        const plantPayload = {
+          name: name,
+          scientific: scientific,
+          family: family,
+          genus: genus,
+          confidence: confidence
+        };
+
+        const existingMatch = await fetchExistingMatch(plantPayload);
+        let appendToId = null;
+        if (existingMatch && existingMatch.id) {
+          const choice = await askDuplicateAction(plantPayload, existingMatch);
+          if (choice === 'cancel') {
+            setButtonSavedState(btn, null);
+            return;
+          }
+          if (choice === 'append') {
+            appendToId = existingMatch.id;
+          }
+        }
+
         if (labelEl) labelEl.textContent = 'Saving...';
-        const dbPlant = await savePlantToBackend(
-          {
-            name: name,
-            scientific: scientific,
-            family: family,
-            genus: genus,
-            confidence: confidence
-          },
-          isTopMatch
-        );
+        const dbPlant = await savePlantToBackend(plantPayload, isTopMatch, appendToId);
         setButtonSavedState(btn, dbPlant.id);
-        showBanner(name + ' (' + scientific + ') saved to My Garden.', 'success');
+        showBanner(
+          appendToId
+            ? 'Appended new scan to existing ' + name + ' card in My Garden.'
+            : name + ' (' + scientific + ') saved as a new card in My Garden.',
+          'success'
+        );
       }
     } catch (err) {
       setButtonSavedState(btn, existingSavedId || null);
