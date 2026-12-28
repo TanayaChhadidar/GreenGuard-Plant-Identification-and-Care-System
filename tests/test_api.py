@@ -377,6 +377,55 @@ def test_identify_converts_webp_to_jpeg_and_hides_api_key_on_error(client, monke
     assert "secret-plantnet-key" not in err_resp.get_json()["error"]
 
 
+def test_garden_append_to_existing_or_create_new_card(client):
+    headers, _ = _register_and_get_headers(client, "Tanaya", "append@example.com")
+
+    first_resp = client.post(
+        "/api/garden",
+        headers=headers,
+        json={
+            "common_name": "Peace Lily",
+            "scientific_name": "Spathiphyllum wallisii",
+            "confidence": 82.0,
+        },
+    )
+    assert first_resp.status_code == 201
+    first_id = first_resp.get_json()["plant"]["id"]
+
+    # Append a rescan to the existing card
+    append_resp = client.post(
+        "/api/garden",
+        headers=headers,
+        json={
+            "common_name": "Peace Lily",
+            "scientific_name": "Spathiphyllum wallisii",
+            "confidence": 94.5,
+            "append_to_id": first_id,
+        },
+    )
+    assert append_resp.status_code == 200
+    appended = append_resp.get_json()["plant"]
+    assert appended["id"] == first_id
+    assert appended["confidence"] == 94.5
+    assert "Rescanned on" in (appended["notes"] or "")
+
+    # Or create a second separate card without append_to_id
+    new_resp = client.post(
+        "/api/garden",
+        headers=headers,
+        json={
+            "common_name": "Peace Lily",
+            "scientific_name": "Spathiphyllum wallisii",
+            "confidence": 91.0,
+        },
+    )
+    assert new_resp.status_code == 201
+    assert new_resp.get_json()["plant"]["id"] != first_id
+
+    list_resp = client.get("/api/garden", headers=headers)
+    assert len(list_resp.get_json()["plants"]) == 2
+
+
 def test_garden_crud_and_user_isolation(client):
     headers_a, _ = _register_and_get_headers(client, "Alice", "alice@example.com")
     headers_b, _ = _register_and_get_headers(client, "Bob", "bob@example.com")
