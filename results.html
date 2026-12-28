@@ -211,6 +211,29 @@
     ></div>
   </main>
 
+  <!-- Duplicate Plant Choice Modal -->
+  <div id="duplicatePlantModal" class="results-modal-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="duplicateModalTitle" hidden>
+    <div class="surface-card results-modal">
+      <p class="page-header__eyebrow">MY GARDEN</p>
+      <h2 class="results-modal__title" id="duplicateModalTitle">Plant already in My Garden</h2>
+      <p class="results-modal__desc" id="duplicateModalDesc">
+        You already have this plant saved in My Garden. Would you like to append this scan to the existing card or create a new card?
+      </p>
+      <div class="results-modal__actions">
+        <button type="button" class="btn-primary-split results-modal__btn" id="appendExistingBtn">
+          <span>Append to Existing Card</span>
+        </button>
+        <button type="button" class="btn-outline results-modal__btn" id="createNewCardBtn">
+          Create New Card
+        </button>
+        <button type="button" class="btn-outline results-modal__btn" id="cancelDuplicateBtn">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script src="js/api-config.js"></script>
   <script src="js/results.js"></script>
 </body>
