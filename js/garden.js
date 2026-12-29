@@ -261,6 +261,20 @@
       plantGrid.appendChild(buildPlantCard(plant));
     });
     updateCounts();
+
+    if (plantEmptyState && allLoadedPlants.length > 0 && filtered.length === 0) {
+      const titleEl = plantEmptyState.querySelector('.garden-empty-card__title');
+      const descEl = plantEmptyState.querySelector('.garden-empty-card__desc');
+      if (titleEl) titleEl.textContent = 'No plants match your filter';
+      if (descEl) descEl.textContent = 'Try clearing your search query or switching the care status filter.';
+    } else if (plantEmptyState && allLoadedPlants.length === 0) {
+      const titleEl = plantEmptyState.querySelector('.garden-empty-card__title');
+      const descEl = plantEmptyState.querySelector('.garden-empty-card__desc');
+      if (titleEl) titleEl.textContent = 'Your garden is empty';
+      if (descEl) {
+        descEl.innerHTML = 'Identify a plant and click <strong>Save Plant</strong> to add it to My Garden.';
+      }
+    }
   }
 
   if (gardenSearchInput) {
