@@ -106,9 +106,20 @@
     confirmCallback = null;
   }
 
+  const confirmModalEl = document.getElementById('adminConfirmModal');
   const confirmCancelBtn = document.getElementById('confirmModalCancelBtn');
   const confirmProceedBtn = document.getElementById('confirmModalProceedBtn');
   if (confirmCancelBtn) confirmCancelBtn.addEventListener('click', closeConfirm);
+  if (confirmModalEl) {
+    confirmModalEl.addEventListener('click', function (event) {
+      if (event.target === confirmModalEl) closeConfirm();
+    });
+  }
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && confirmModalEl && !confirmModalEl.hidden) {
+      closeConfirm();
+    }
+  });
   if (confirmProceedBtn) {
     confirmProceedBtn.addEventListener('click', async function () {
       const fn = confirmCallback;

@@ -307,15 +307,25 @@
         appendExistingBtn.removeEventListener('click', onAppend);
         createNewCardBtn.removeEventListener('click', onNew);
         cancelDuplicateBtn.removeEventListener('click', onCancel);
+        duplicatePlantModal.removeEventListener('click', onBackdrop);
+        document.removeEventListener('keydown', onKeydown);
         resolve(choice);
       }
       function onAppend() { cleanup('append'); }
       function onNew() { cleanup('new'); }
       function onCancel() { cleanup('cancel'); }
+      function onBackdrop(event) {
+        if (event.target === duplicatePlantModal) cleanup('cancel');
+      }
+      function onKeydown(event) {
+        if (event.key === 'Escape') cleanup('cancel');
+      }
 
       appendExistingBtn.addEventListener('click', onAppend);
       createNewCardBtn.addEventListener('click', onNew);
       cancelDuplicateBtn.addEventListener('click', onCancel);
+      duplicatePlantModal.addEventListener('click', onBackdrop);
+      document.addEventListener('keydown', onKeydown);
     });
   }
 
