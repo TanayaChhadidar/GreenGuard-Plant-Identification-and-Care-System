@@ -8,9 +8,9 @@ GreenGuard (Plant World) is a full-stack plant identification, crop disease dete
 
 ## ✨ Features
 
-- **User Authentication & RBAC** ([register.html](register.html), [signin.html](signin.html)): Secure Werkzeug password hashing, Flask-Login sessions, signed Bearer tokens, and `user` / `botanist` / `admin` roles.
-- **AI Plant Identification** ([identifier.html](identifier.html) → [results.html](results.html)): Upload or capture a plant photo via WebRTC camera to identify species via Pl@ntNet (`POST /identify`), automatically logging scan history and storing images in Supabase Storage.
-- **My Garden Collection** ([garden.html](garden.html)): Save identified plants, update care status (`Healthy` / `Water due today`), view species care guidelines, and remove entries (`/api/garden`).
+- **User Authentication & Profile** ([register.html](register.html), [signin.html](signin.html), [profile.html](profile.html)): Secure Werkzeug password hashing, Flask-Login sessions, signed Bearer tokens, forgot/change password flows, and profile management (`/api/auth/profile`).
+- **Plant Identification** ([identifier.html](identifier.html) → [results.html](results.html)): Upload or capture a plant photo via WebRTC camera to identify species via Pl@ntNet (`POST /identify`), with weekly Identification Credits and append-or-new-card saving for duplicate species.
+- **My Garden Collection** ([garden.html](garden.html)): Save identified plants, search and filter by care status (`Healthy` / `Water due today`), view species care guidelines, and remove entries (`/api/garden`).
 - **Plant Disease Detection** ([disease.html](disease.html)): Scan affected leaves or crops via Kindwise Crop.health (`POST /detect_disease`), storing diagnosis history and treatment guidance in Supabase.
 - **Care Reminders** ([reminders.html](reminders.html)): Full CRUD reminders categorized by Overdue, Today, and Upcoming (`/api/reminders`), plus scheduled reminder processing (`GET /send_reminders`).
 - **Admin Dashboard** ([admin.html](admin.html)): Admin-only overview of live PostgreSQL users, scans, reminders, diagnoses, and contact messages (`/api/admin/overview`).
