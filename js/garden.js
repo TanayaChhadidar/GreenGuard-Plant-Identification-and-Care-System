@@ -15,6 +15,10 @@
   const plantGrid = document.getElementById('plantGrid');
   const plantEmptyState = document.getElementById('plantEmptyState');
   const collectionCountText = document.getElementById('collectionCountText');
+  const gardenSearchInput = document.getElementById('gardenSearchInput');
+  const gardenStatusFilter = document.getElementById('gardenStatusFilter');
+
+  let allLoadedPlants = [];
 
   const diseaseGrid = document.getElementById('diseaseGrid');
   const diseaseEmptyState = document.getElementById('diseaseEmptyState');
@@ -213,12 +217,8 @@
       const gardenData = await gardenRes.json();
       const diseaseData = await diseaseRes.json();
 
-      if (plantGrid) {
-        plantGrid.innerHTML = '';
-        (gardenData.plants || []).forEach(function (plant) {
-          plantGrid.appendChild(buildPlantCard(plant));
-        });
-      }
+      allLoadedPlants = Array.isArray(gardenData.plants) ? gardenData.plants : [];
+      renderFilteredPlants();
 
       if (diseaseGrid) {
         diseaseGrid.innerHTML = '';
@@ -233,6 +233,41 @@
       updateCounts();
       showBanner('error', (err && err.message) || 'Failed to load your garden from server.');
     }
+  }
+
+  function renderFilteredPlants() {
+    if (!plantGrid) return;
+    const query = gardenSearchInput ? gardenSearchInput.value.trim().toLowerCase() : '';
+    const statusMode = gardenStatusFilter ? gardenStatusFilter.value : 'all';
+
+    const filtered = allLoadedPlants.filter(function (plant) {
+      const common = String(plant.common_name || '').toLowerCase();
+      const sci = String(plant.scientific_name || '').toLowerCase();
+      const nick = String(plant.nickname || '').toLowerCase();
+      const matchesText =
+        !query || common.indexOf(query) !== -1 || sci.indexOf(query) !== -1 || nick.indexOf(query) !== -1;
+
+      const status = String(plant.care_status || 'Healthy').toLowerCase();
+      const matchesStatus =
+        statusMode === 'all' ||
+        (statusMode === 'healthy' && status === 'healthy') ||
+        (statusMode === 'due' && status !== 'healthy');
+
+      return matchesText && matchesStatus;
+    });
+
+    plantGrid.innerHTML = '';
+    filtered.forEach(function (plant) {
+      plantGrid.appendChild(buildPlantCard(plant));
+    });
+    updateCounts();
+  }
+
+  if (gardenSearchInput) {
+    gardenSearchInput.addEventListener('input', renderFilteredPlants);
+  }
+  if (gardenStatusFilter) {
+    gardenStatusFilter.addEventListener('change', renderFilteredPlants);
   }
 
   if (logoutBtn) {
