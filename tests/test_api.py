@@ -1265,6 +1265,31 @@ def test_admin_credit_management_controls_and_unauthorized_access(client):
     assert len(audit_resp.get_json()["logs"]) >= 5
 
 
+def test_garden_update_care_status_and_nickname(client):
+    headers, _ = _register_and_get_headers(client, "Tanaya", "care-update@example.com")
+    create_resp = client.post(
+        "/api/garden",
+        headers=headers,
+        json={"common_name": "Snake Plant", "scientific_name": "Dracaena trifasciata"},
+    )
+    assert create_resp.status_code == 201
+    saved_id = create_resp.get_json()["plant"]["id"]
+
+    patch_resp = client.patch(
+        f"/api/garden/{saved_id}",
+        headers=headers,
+        json={"care_status": "Water due today", "nickname": "Bedroom Snake Plant"},
+    )
+    assert patch_resp.status_code == 200
+    updated = patch_resp.get_json()["plant"]
+    assert updated["care_status"] == "Water due today"
+    assert updated["nickname"] == "Bedroom Snake Plant"
+
+    del_resp = client.delete(f"/api/garden/{saved_id}", headers=headers)
+    assert del_resp.status_code == 200
+    assert client.get(f"/api/garden/{saved_id}", headers=headers).status_code == 404
+
+
 @pytest.mark.skipif(
     os.environ.get("RUN_LIVE_SUPABASE_TESTS") != "1" or not os.environ.get("DATABASE_URL"),
     reason="Requires live Supabase DATABASE_URL and RUN_LIVE_SUPABASE_TESTS=1",
