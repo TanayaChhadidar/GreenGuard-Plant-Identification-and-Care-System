@@ -84,6 +84,22 @@
 
     <div id="gardenStatusBanner" class="status-banner" role="status" aria-live="polite" style="margin-bottom: 16px;"></div>
 
+    <!-- Search & Care Filter Toolbar -->
+    <div class="garden-toolbar" id="gardenToolbar" aria-label="Filter saved plants">
+      <input
+        type="search"
+        id="gardenSearchInput"
+        class="form-control garden-toolbar__search"
+        placeholder="Search plants by name or species..."
+        aria-label="Search saved plants"
+      />
+      <select id="gardenStatusFilter" class="form-control garden-toolbar__select" aria-label="Filter by care status">
+        <option value="all">All Statuses</option>
+        <option value="healthy">Healthy</option>
+        <option value="due">Needs Care</option>
+      </select>
+    </div>
+
     <!-- Empty State when no plants are saved -->
     <div class="surface-card garden-empty-card" id="plantEmptyState" hidden>
       <p class="garden-empty-card__title">Your garden is empty</p>
