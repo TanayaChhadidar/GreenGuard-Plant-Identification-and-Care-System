@@ -5,6 +5,7 @@ import uuid
 from datetime import timedelta, timezone
 
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 try:
     from backend.modules import (
@@ -62,7 +63,11 @@ def get_system_settings():
             maintenance_message="GreenGuard is undergoing scheduled maintenance. Please check back shortly.",
         )
         db.session.add(settings)
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            settings = db.session.get(SystemSettings, 1)
     return settings
 
 
@@ -222,6 +227,9 @@ def release_credit_reservation(tx_id, reason="Request failed before completion")
     if not tx_id:
         return False
 
+    # Clear any aborted caller transaction (e.g. failed commit) before releasing the reservation.
+    db.session.rollback()
+
     tx = db.session.get(CreditTransaction, tx_id)
     if tx is None or tx.status != "reserved":
         return False
@@ -295,7 +303,12 @@ def adjust_user_credits(user, admin_id, operation, amount, reason):
             user.bonus_credits = bonus_before - from_bonus
             user.credits_remaining = base_before - from_base
             delta = -qty
-            bucket = "bonus" if from_bonus > 0 and from_base == 0 else "base"
+            if from_bonus > 0 and from_base > 0:
+                bucket = "mixed"
+            elif from_bonus > 0:
+                bucket = "bonus"
+            else:
+                bucket = "base"
             action = "admin_adjust"
         else:
             raise ValueError("Operation must be 'increase', 'decrease', 'bonus', or 'reset'.")

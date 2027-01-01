@@ -336,6 +336,57 @@
   .auth-form__row {
     grid-template-columns: 1fr;
   }
+
+  .auth-page {
+    padding: 12px;
+  }
+
+  .auth-card {
+    padding: 20px 16px;
+    border-radius: var(--radius-lg);
+  }
+
+  .auth-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .auth-showcase__media {
+    height: 185px;
+  }
+
+  .auth-showcase__content {
+    padding: 18px 16px 20px;
+  }
+
+  .auth-showcase__dots {
+    padding: 7px 10px;
+    gap: 8px;
+  }
+
+  .auth-showcase__dot {
+    width: 8px;
+    height: 8px;
+  }
+
+  .auth-showcase__dot.is-active {
+    width: 20px;
+  }
+
+  .form-label-row {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 360px) {
+  .auth-topbar {
+    gap: 8px;
+  }
+
+  .auth-card__title {
+    font-size: 1.6rem;
+  }
 }
 
 .form-label-row {

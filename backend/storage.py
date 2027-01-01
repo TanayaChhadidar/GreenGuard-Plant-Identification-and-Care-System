@@ -1,10 +1,14 @@
 """Supabase Storage service for private plant, disease, and profile images."""
 
 import os
-import tempfile
 import uuid
 
 import requests
+
+try:
+    from backend.database import load_project_env
+except ImportError:
+    from database import load_project_env
 
 BUCKET_IDENTIFICATIONS = "plant-identifications"
 BUCKET_DIAGNOSES = "disease-diagnoses"
@@ -25,17 +29,7 @@ MAX_PROFILE_BYTES = 5 * 1024 * 1024  # 5 MB
 
 def _get_supabase_config():
     if not os.environ.get("PYTEST_CURRENT_TEST"):
-        try:
-            from backend.database import load_project_env
-
-            load_project_env()
-        except ImportError:
-            try:
-                from database import load_project_env
-
-                load_project_env()
-            except ImportError:
-                pass
+        load_project_env()
     url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
     service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
     return url, service_key
@@ -77,32 +71,18 @@ def upload_image(bucket, image_bytes, mimetype, owner_id=None, local_root=None):
 
     supabase_url, service_key = _get_supabase_config()
     if supabase_url and service_key:
-        # Write via temp file if streaming/cleanup is needed, then clean up deterministically
-        tmp_path = None
-        try:
-            with tempfile.NamedTemporaryFile(delete=False, suffix=f".{ext}") as tmp_file:
-                tmp_file.write(image_bytes)
-                tmp_path = tmp_file.name
-
-            with open(tmp_path, "rb") as upload_handle:
-                upload_url = f"{supabase_url}/storage/v1/object/{bucket}/{object_path}"
-                headers = {
-                    "Authorization": f"Bearer {service_key}",
-                    "apikey": service_key,
-                    "Content-Type": normalized_mime,
-                    "x-upsert": "false",
-                }
-                response = requests.post(
-                    upload_url, headers=headers, data=upload_handle, timeout=25
-                )
-                response.raise_for_status()
-            return f"sb://{bucket}/{object_path}"
-        finally:
-            if tmp_path and os.path.exists(tmp_path):
-                try:
-                    os.remove(tmp_path)
-                except OSError:
-                    pass
+        upload_url = f"{supabase_url}/storage/v1/object/{bucket}/{object_path}"
+        headers = {
+            "Authorization": f"Bearer {service_key}",
+            "apikey": service_key,
+            "Content-Type": normalized_mime,
+            "x-upsert": "false",
+        }
+        response = requests.post(
+            upload_url, headers=headers, data=image_bytes, timeout=25
+        )
+        response.raise_for_status()
+        return f"sb://{bucket}/{object_path}"
 
     # Local filesystem fallback when Supabase Storage credentials are not configured
     root_dir = local_root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -178,7 +158,13 @@ def delete_image(stored_path, local_root=None):
 
     root_dir = local_root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if stored_path.startswith("static/uploads/"):
-        full_path = os.path.join(root_dir, stored_path)
+        uploads_root = os.path.realpath(os.path.join(root_dir, "static", "uploads"))
+        full_path = os.path.realpath(os.path.join(root_dir, stored_path))
+        try:
+            if os.path.commonpath([uploads_root, full_path]) != uploads_root:
+                return False
+        except ValueError:
+            return False
         if os.path.isfile(full_path):
             try:
                 os.remove(full_path)

@@ -310,12 +310,38 @@
   }
 
   .top-match__media {
-    max-height: 240px;
+    max-height: 260px;
     aspect-ratio: 16 / 10;
   }
 
   .other-matches__grid {
     grid-template-columns: 1fr;
     gap: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .top-match-card,
+  .alt-match-card {
+    padding: 16px;
+  }
+
+  .top-match__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .top-match__actions .btn-save-solid,
+  .top-match__actions .btn-outline,
+  .results-header .btn-back-pill {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .alt-match__top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
   }
 }

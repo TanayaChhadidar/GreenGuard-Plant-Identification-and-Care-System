@@ -6,6 +6,7 @@ from datetime import date, datetime
 
 from flask import Blueprint, current_app, g, jsonify, request
 from flask_login import login_user, logout_user
+from sqlalchemy.exc import IntegrityError
 
 try:
     from backend.auth import (
@@ -96,30 +97,65 @@ EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 ALLOWED_CARE_STATUSES = {"Healthy", "Water due today", "Needs attention"}
 
 
+def _validate_phone(raw_phone):
+    """Validate optional phone number; return ``(cleaned_or_none, error_message_or_none)``."""
+    phone = str(raw_phone or "").strip()
+    if not phone:
+        return None, None
+    digits = re.sub(r"[\s\-().+]", "", phone)
+    if not re.fullmatch(r"\d{10,15}", digits) or len(phone) > 30:
+        return None, "Please enter a valid phone number (10-15 digits)."
+    return phone, None
+
+
+def _parse_confidence(raw_value):
+    """Parse an optional numeric confidence value safely."""
+    if raw_value in (None, "", "null", "undefined"):
+        return None
+    try:
+        return float(raw_value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _is_image_referenced_elsewhere(image_path, exclude_model=None, exclude_id=None):
+    """Return True if another scan, saved plant, or diagnosis still references ``image_path``."""
+    if not image_path:
+        return False
+    for model in (ScannedPlant, SavedPlant, DiseaseDiagnosis):
+        query = model.query.filter_by(image_path=image_path)
+        if exclude_model is model and exclude_id is not None:
+            query = query.filter(model.id != exclude_id)
+        if query.first() is not None:
+            return True
+    return False
+
+
 def upsert_plant_species(scientific_name, common_name=None, family=None, genus=None, description=None):
     """Find or create a Plant species record in the normalized catalog."""
-    sci = (scientific_name or "").strip()
-    if not sci:
-        sci = (common_name or "Unknown species").strip() or "Unknown species"
+    sci = ((scientific_name or "").strip() or (common_name or "Unknown species").strip() or "Unknown species")[:255]
+    clean_common = ((common_name or sci).strip() or sci)[:255]
+    clean_family = (family or "").strip()[:255] or None
+    clean_genus = (genus or "").strip()[:255] or None
 
     plant = Plant.query.filter_by(scientific_name=sci).first()
     if plant is None:
         plant = Plant(
             scientific_name=sci,
-            common_name=(common_name or sci).strip(),
-            family=family,
-            genus=genus,
+            common_name=clean_common,
+            family=clean_family,
+            genus=clean_genus,
             description=description,
         )
         db.session.add(plant)
         db.session.flush()
     else:
         if common_name and not plant.common_name:
-            plant.common_name = common_name
-        if family and not plant.family:
-            plant.family = family
-        if genus and not plant.genus:
-            plant.genus = genus
+            plant.common_name = clean_common
+        if clean_family and not plant.family:
+            plant.family = clean_family
+        if clean_genus and not plant.genus:
+            plant.genus = clean_genus
     return plant
 
 
@@ -242,11 +278,9 @@ def register_user():
         return jsonify({"error": "Name must be at least 2 characters."}), 400
     if not email or not EMAIL_RE.match(email):
         return jsonify({"error": "Please enter a valid email address."}), 400
-    if raw_phone:
-        digits = re.sub(r"[\s\-().+]", "", raw_phone)
-        if not digits.isdigit() or not (10 <= len(digits) <= 15) or len(raw_phone) > 30:
-            return jsonify({"error": "Please enter a valid phone number (10-15 digits)."}), 400
-    phone = raw_phone or None
+    phone, phone_err = _validate_phone(raw_phone)
+    if phone_err:
+        return jsonify({"error": phone_err}), 400
     if len(password) < 6:
         return jsonify({"error": "Password must be at least 6 characters."}), 400
     if role not in ALLOWED_ROLES:
@@ -257,8 +291,8 @@ def register_user():
 
     settings = get_system_settings()
     user = User(
-        name=name,
-        email=email,
+        name=name[:100],
+        email=email[:120],
         phone=phone,
         password=hash_password(password),
         role=role,
@@ -269,7 +303,11 @@ def register_user():
         last_login_at=utcnow(),
     )
     db.session.add(user)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "An account with this email is already registered."}), 409
 
     login_user(user)
     token = generate_auth_token(user)
@@ -432,7 +470,8 @@ def upload_profile_image():
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     except Exception as exc:
-        return jsonify({"error": f"Profile image upload failed: {exc}"}), 502
+        current_app.logger.exception("Profile image upload failed: %s", exc)
+        return jsonify({"error": "Profile image upload failed. Please try again."}), 502
 
     old_path = g.current_user.profile_image_path
     g.current_user.profile_image_path = stored_path
@@ -452,17 +491,15 @@ def update_profile_route():
     """Update the authenticated user's name and phone number."""
     payload = request.get_json(silent=True) or {}
     name = str(payload.get("name") or "").strip()
-    phone = str(payload.get("phone") or "").strip()
+    phone, phone_err = _validate_phone(payload.get("phone"))
 
     if len(name) < 2:
         return jsonify({"error": "Name must be at least 2 characters."}), 400
-    if phone:
-        digits = re.sub(r"[\s\-().+]", "", phone)
-        if not re.fullmatch(r"\d{10,15}", digits):
-            return jsonify({"error": "Please enter a valid phone number (10-15 digits)."}), 400
+    if phone_err:
+        return jsonify({"error": phone_err}), 400
 
-    g.current_user.name = name
-    g.current_user.phone = phone or None
+    g.current_user.name = name[:100]
+    g.current_user.phone = phone
     db.session.commit()
 
     avatar_url = resolve_image_url(g.current_user.profile_image_path)
@@ -553,15 +590,7 @@ def add_to_garden():
     notes = str(data.get("notes") or "").strip() or None
     image_path = str(data.get("image_path") or "").strip() or None
 
-    raw_confidence = data.get("confidence")
-    try:
-        confidence = (
-            float(raw_confidence)
-            if raw_confidence not in (None, "", "null", "undefined")
-            else None
-        )
-    except (TypeError, ValueError):
-        confidence = None
+    confidence = _parse_confidence(data.get("confidence"))
 
     raw_scan_id = data.get("scanned_plant_id")
     scanned_plant_id = None
@@ -833,22 +862,24 @@ def save_disease_record():
     raw_diag_id = data.get("diagnosis_id")
     if raw_diag_id not in (None, "", "null", "undefined"):
         try:
-            existing = db.session.get(DiseaseDiagnosis, int(raw_diag_id))
-            if existing and existing.user_id == g.current_user.id:
-                if existing.is_saved:
-                    return jsonify({
-                        "message": "Disease diagnosis is already saved.",
-                        "disease": _serialize_disease(existing),
-                    }), 200
-                existing.is_saved = True
-                existing.saved_at = utcnow()
-                db.session.commit()
-                return jsonify({
-                    "message": "Disease diagnosis saved.",
-                    "disease": _serialize_disease(existing),
-                }), 201
+            diag_id_int = int(raw_diag_id)
         except (TypeError, ValueError):
-            pass
+            return jsonify({"error": "Invalid diagnosis_id."}), 400
+        existing = db.session.get(DiseaseDiagnosis, diag_id_int)
+        if existing is None or existing.user_id != g.current_user.id:
+            return jsonify({"error": "Disease diagnosis not found."}), 404
+        if existing.is_saved:
+            return jsonify({
+                "message": "Disease diagnosis is already saved.",
+                "disease": _serialize_disease(existing),
+            }), 200
+        existing.is_saved = True
+        existing.saved_at = utcnow()
+        db.session.commit()
+        return jsonify({
+            "message": "Disease diagnosis saved.",
+            "disease": _serialize_disease(existing),
+        }), 201
 
     disease_name = str(data.get("disease_name") or "").strip()
     if not disease_name:
@@ -867,13 +898,10 @@ def save_disease_record():
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
         except Exception as exc:
-            return jsonify({"error": f"Image upload failed: {exc}"}), 502
+            current_app.logger.exception("Disease image upload failed: %s", exc)
+            return jsonify({"error": "Image upload failed. Please try again."}), 502
 
-    raw_conf = data.get("confidence")
-    try:
-        confidence = float(raw_conf) if raw_conf not in (None, "", "null", "undefined") else None
-    except (TypeError, ValueError):
-        confidence = None
+    confidence = _parse_confidence(data.get("confidence"))
 
     preventive = data.get("preventive_measures")
     if isinstance(preventive, list):
@@ -885,13 +913,13 @@ def save_disease_record():
 
     record = DiseaseDiagnosis(
         user_id=g.current_user.id,
-        crop_name=str(data.get("crop_name") or "").strip() or None,
-        crop_health=str(data.get("crop_health") or "unknown").strip() or "unknown",
+        crop_name=(str(data.get("crop_name") or "").strip()[:150]) or None,
+        crop_health=(str(data.get("crop_health") or "unknown").strip()[:30]) or "unknown",
         disease_name=disease_name[:255],
-        scientific_name=str(data.get("scientific_name") or "").strip() or None,
-        pathogen_type=str(data.get("pathogen_type") or "").strip() or None,
+        scientific_name=(str(data.get("scientific_name") or "").strip()[:255]) or None,
+        pathogen_type=(str(data.get("pathogen_type") or "").strip()[:100]) or None,
         confidence=confidence,
-        risk_level=str(data.get("risk_level") or "").strip() or None,
+        risk_level=(str(data.get("risk_level") or "").strip()[:30]) or None,
         symptoms=str(data.get("symptoms") or "").strip() or None,
         causes=str(data.get("causes") or "").strip() or None,
         treatment_organic=str(data.get("treatment_organic") or "").strip() or None,
@@ -1194,8 +1222,13 @@ def admin_delete_record(record_type, record_id):
     if record is None:
         return jsonify({"error": "Record not found."}), 404
 
-    if hasattr(record, "image_path") and record.image_path:
-        delete_image(record.image_path, local_root=current_app.static_folder)
+    candidate_image = getattr(record, "image_path", None)
+    should_delete_image = bool(
+        candidate_image
+        and not _is_image_referenced_elsewhere(
+            candidate_image, exclude_model=model, exclude_id=record_id
+        )
+    )
 
     db.session.delete(record)
     record_admin_audit(
@@ -1206,4 +1239,6 @@ def admin_delete_record(record_type, record_id):
         commit=False,
     )
     db.session.commit()
+    if should_delete_image:
+        delete_image(candidate_image, local_root=current_app.static_folder)
     return jsonify({"message": f"Deleted {record_type} #{record_id}."}), 200

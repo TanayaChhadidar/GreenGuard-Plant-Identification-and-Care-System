@@ -68,6 +68,7 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
+  overflow-x: clip;
   scroll-behavior: smooth;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
@@ -76,6 +77,14 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
 }
 
 img {
@@ -319,4 +328,46 @@ a {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   line-height: 1;
+}
+
+/* Global Focus-Visible Ring & Mobile Comfort */
+:is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--green-deep);
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .form-control {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .btn-primary-split {
+    min-height: 46px;
+  }
+
+  .input-action-btn {
+    width: 36px;
+    height: 36px;
+    right: 6px;
+  }
+
+  .form-control--has-action {
+    padding-right: 46px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
