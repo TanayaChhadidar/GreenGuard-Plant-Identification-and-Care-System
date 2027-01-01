@@ -164,6 +164,34 @@
   }
 
   .preview-stage {
-    height: 260px;
+    height: clamp(220px, 52vw, 320px);
+  }
+}
+
+@media (max-width: 520px) {
+  .preview-card {
+    padding: 14px;
+  }
+
+  .preview-card__header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .preview-card__footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .preview-card__footer .btn-outline,
+  .method-card .btn-outline {
+    width: 100%;
+    min-height: 42px;
+  }
+
+  .method-card,
+  .identify-cta-card {
+    padding: 14px 16px;
   }
 }

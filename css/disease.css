@@ -218,4 +218,26 @@
     grid-template-columns: 1fr;
     gap: 14px;
   }
+
+  .reference-images__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .diagnosis-detail-card {
+    padding: 16px;
+  }
+
+  .diagnosis-results__header .btn-back-pill {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 360px) {
+  .reference-images__grid {
+    grid-template-columns: 1fr;
+  }
 }
