@@ -303,4 +303,363 @@
     container.appendChild(wrap);
   }
 
+  // ---------------------------------------------------------------------------
+  // 1. Dashboard Overview
+  // ---------------------------------------------------------------------------
+  async function loadDashboard() {
+    const tbody = document.getElementById('activityTableBody');
+    const recordsPill = document.getElementById('recordsPill');
+    const footerNote = document.getElementById('tableFooterNote');
+
+    renderEmptyRow(tbody, 6, 'Loading dashboard metrics...');
+    try {
+      const [analytics, overview] = await Promise.all([
+        apiJson('/api/admin/analytics'),
+        apiJson('/api/admin/overview')
+      ]);
+
+      const u = analytics.users || {};
+      const act = analytics.activity || {};
+      const apiStats = analytics.api_requests || {};
+      const weekly = analytics.weekly_credits || {};
+
+      document.getElementById('kpiUsersValue').textContent = u.total + ' / ' + u.active;
+      document.getElementById('kpiUsersSub').textContent =
+        (u.suspended || 0) + ' suspended Â· ' + (u.admins || 0) + ' admin(s)';
+
+      document.getElementById('kpiScansValue').textContent =
+        String((act.identifications || 0) + (act.diagnoses || 0));
+      document.getElementById('kpiScansSub').textContent =
+        (act.identifications || 0) + ' plant IDs Â· ' + (act.diagnoses || 0) + ' diagnoses';
+
+      document.getElementById('kpiCreditsUsedValue').textContent =
+        String(weekly.used_last_7_days || 0);
+      document.getElementById('kpiCreditsUsedSub').textContent = 'Committed last 7 days (IST)';
+
+      document.getElementById('kpiApiSuccessValue').textContent =
+        (apiStats.successful || 0) + ' / ' + (apiStats.failed || 0);
+      document.getElementById('kpiApiSuccessSub').textContent =
+        (apiStats.total || 0) + ' total AI API requests';
+
+      document.getElementById('kpiSavedValue').textContent =
+        (act.saved_plants || 0) + ' / ' + (act.saved_diseases || 0);
+      document.getElementById('kpiSavedSub').textContent = 'Saved plants / Saved diseases';
+
+      document.getElementById('kpiRemindersValue').textContent =
+        (act.reminders_active || 0) + ' / ' + (act.reminders_completed || 0);
+      document.getElementById('kpiRemindersSub').textContent = 'Active pending / Completed';
+
+      renderWeeklyCreditsChart(weekly.daily || [], weekly.used_last_7_days || 0);
+      renderApiHealthChart(apiStats);
+      renderTopSpeciesChart(analytics.top_species || []);
+
+      const users = Array.isArray(overview.users) ? overview.users : [];
+      if (recordsPill) recordsPill.textContent = users.length + ' users';
+      if (footerNote) {
+        footerNote.textContent =
+          'Live Supabase PostgreSQL metrics Â· ' +
+          (act.saved_plants || 0) +
+          ' saved plants Â· ' +
+          (overview.counts ? overview.counts.contact_messages : 0) +
+          ' feedback messages';
+      }
+
+      if (users.length === 0) {
+        renderEmptyRow(tbody, 6, 'No registered users found.');
+        return;
+      }
+
+      tbody.innerHTML = '';
+      users.slice(0, 15).forEach(function (user) {
+        const tr = document.createElement('tr');
+        tr.appendChild(createCell(user.id, 'activity-table__id'));
+        tr.appendChild(createCell(user.name + ' (' + user.email + ')', 'activity-table__name'));
+
+        const roleTd = document.createElement('td');
+        const roleKey = user.role === 'admin' ? 'admin' : 'user';
+        roleTd.appendChild(createPill(user.role, 'role-pill role-pill--' + roleKey));
+        tr.appendChild(roleTd);
+
+        const statusTd = document.createElement('td');
+        const isSuspended = user.account_status === 'suspended';
+        statusTd.appendChild(
+          createPill(
+            user.account_status || 'active',
+            'status-pill ' + (isSuspended ? 'status-pill--offline' : 'status-pill--online')
+          )
+        );
+        tr.appendChild(statusTd);
+
+        const totalCredits =
+          Number(user.credits_remaining || 0) + Number(user.bonus_credits || 0);
+        tr.appendChild(createCell(totalCredits + ' left'));
+        tr.appendChild(
+          createCell(formatTimestamp(user.last_login_at || user.created_at), 'activity-table__time')
+        );
+        tbody.appendChild(tr);
+      });
+    } catch (err) {
+      renderEmptyRow(tbody, 6, err.message || 'Could not load dashboard.');
+      showToast('error', err.message || 'Failed to load dashboard.');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2. Identification Credits Management
+  // ---------------------------------------------------------------------------
+  async function loadCreditsView() {
+    const usersBody = document.getElementById('creditsUsersTableBody');
+    const txBody = document.getElementById('creditsTxTableBody');
+    const q = (document.getElementById('creditsSearchInput') || {}).value || '';
+    const filter = (document.getElementById('creditsFilterSelect') || {}).value || 'all';
+
+    renderEmptyRow(usersBody, 8, 'Loading Identification Credits...');
+    try {
+      const params = new URLSearchParams({ q: q.trim(), filter: filter });
+      const data = await apiJson('/api/admin/credits?' + params.toString());
+
+      const defInput = document.getElementById('globalDefaultLimitInput');
+      if (defInput) defInput.value = String(data.default_weekly_credits || 10);
+
+      const users = Array.isArray(data.users) ? data.users : [];
+      document.getElementById('creditsUsersPill').textContent = users.length + ' users';
+
+      if (users.length === 0) {
+        renderEmptyRow(usersBody, 8, 'No users match the selected search or filter.');
+      } else {
+        usersBody.innerHTML = '';
+        users.forEach(function (user) {
+          const c = user.credits || {};
+          const tr = document.createElement('tr');
+          tr.appendChild(createCell(user.id, 'activity-table__id'));
+          tr.appendChild(createCell(user.name + ' (' + user.email + ')', 'activity-table__name'));
+
+          const statusTd = document.createElement('td');
+          statusTd.appendChild(
+            createPill(
+              c.account_status || 'active',
+              'status-pill ' +
+                (c.account_status === 'suspended' ? 'status-pill--offline' : 'status-pill--online')
+            )
+          );
+          tr.appendChild(statusTd);
+
+          const remTd = document.createElement('td');
+          const remVal = Number(c.remaining || 0);
+          remTd.appendChild(
+            createPill(
+              remVal + ' left',
+              'status-pill ' +
+                (remVal === 0
+                  ? 'status-pill--offline'
+                  : remVal <= 2
+                    ? 'status-pill--pending'
+                    : 'status-pill--online')
+            )
+          );
+          tr.appendChild(remTd);
+
+          tr.appendChild(createCell('+' + Number(c.bonus_credits || 0)));
+          tr.appendChild(
+            createCell(
+              c.custom_limit !== null && c.custom_limit !== undefined
+                ? c.custom_limit + ' (custom)'
+                : c.weekly_limit + ' (default)'
+            )
+          );
+          tr.appendChild(createCell(c.next_reset_ist_label || 'â€”', 'activity-table__time'));
+
+          const actionsTd = document.createElement('td');
+          actionsTd.className = 'activity-card__actions';
+
+          const adjBtn = document.createElement('button');
+          adjBtn.type = 'button';
+          adjBtn.className = 'admin-action-btn admin-action-btn--sm admin-action-btn--primary';
+          adjBtn.textContent = 'Adjust';
+          adjBtn.addEventListener('click', function () {
+            openCreditAdjustModal(user);
+          });
+
+          const limBtn = document.createElement('button');
+          limBtn.type = 'button';
+          limBtn.className = 'admin-action-btn admin-action-btn--sm';
+          limBtn.textContent = 'Set Limit';
+          limBtn.addEventListener('click', function () {
+            openCreditLimitModal(user);
+          });
+
+          actionsTd.appendChild(adjBtn);
+          actionsTd.appendChild(limBtn);
+          tr.appendChild(actionsTd);
+          usersBody.appendChild(tr);
+        });
+      }
+
+      const txs = Array.isArray(data.transactions) ? data.transactions : [];
+      document.getElementById('creditsTxPill').textContent = txs.length + ' transactions';
+      if (txs.length === 0) {
+        renderEmptyRow(txBody, 9, 'No credit transactions recorded yet.');
+      } else {
+        txBody.innerHTML = '';
+        txs.forEach(function (tx) {
+          const tr = document.createElement('tr');
+          tr.appendChild(createCell(tx.id, 'activity-table__id'));
+          tr.appendChild(createCell(tx.user_email || ('User #' + tx.user_id)));
+          tr.appendChild(createCell(tx.action + ' (' + tx.status + ')'));
+          tr.appendChild(createCell(tx.service));
+          tr.appendChild(createCell((tx.amount > 0 ? '+' : '') + tx.amount));
+          tr.appendChild(createCell(tx.source_bucket));
+          tr.appendChild(createCell(tx.balance_after));
+          tr.appendChild(createCell(tx.reason || 'â€”'));
+          tr.appendChild(createCell(formatTimestamp(tx.created_at), 'activity-table__time'));
+          txBody.appendChild(tr);
+        });
+      }
+    } catch (err) {
+      renderEmptyRow(usersBody, 8, err.message || 'Could not load credits.');
+      showToast('error', err.message || 'Failed to load credits.');
+    }
+  }
+
+  function openCreditAdjustModal(user) {
+    document.getElementById('creditModalUserId').value = String(user.id);
+    document.getElementById('creditModalSubtitle').textContent =
+      user.name + ' (' + user.email + ') Â· Current balance: ' + ((user.credits && user.credits.remaining) || 0);
+    document.getElementById('creditReasonInput').value = '';
+    document.getElementById('creditOpSelect').value = 'increase';
+    document.getElementById('creditAmountGroup').hidden = false;
+    document.getElementById('creditAdjustModal').hidden = false;
+  }
+
+  function openCreditLimitModal(user) {
+    document.getElementById('limitModalUserId').value = String(user.id);
+    document.getElementById('limitModalSubtitle').textContent =
+      user.name + ' (' + user.email + ')';
+    const customVal = user.credits ? user.credits.custom_limit : user.weekly_credit_limit;
+    document.getElementById('limitValueInput').value =
+      customVal !== null && customVal !== undefined ? String(customVal) : '';
+    document.getElementById('creditLimitModal').hidden = false;
+  }
+
+  const creditOpSelect = document.getElementById('creditOpSelect');
+  if (creditOpSelect) {
+    creditOpSelect.addEventListener('change', function () {
+      const grp = document.getElementById('creditAmountGroup');
+      if (grp) grp.hidden = creditOpSelect.value === 'reset';
+    });
+  }
+
+  const creditModalCancelBtn = document.getElementById('creditModalCancelBtn');
+  if (creditModalCancelBtn) {
+    creditModalCancelBtn.addEventListener('click', function () {
+      document.getElementById('creditAdjustModal').hidden = true;
+    });
+  }
+
+  const limitModalCancelBtn = document.getElementById('limitModalCancelBtn');
+  if (limitModalCancelBtn) {
+    limitModalCancelBtn.addEventListener('click', function () {
+      document.getElementById('creditLimitModal').hidden = true;
+    });
+  }
+
+  const creditAdjustForm = document.getElementById('creditAdjustForm');
+  if (creditAdjustForm) {
+    creditAdjustForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const userId = document.getElementById('creditModalUserId').value;
+      const operation = document.getElementById('creditOpSelect').value;
+      const amount = Number(document.getElementById('creditAmountInput').value || 0);
+      const reason = document.getElementById('creditReasonInput').value.trim();
+
+      try {
+        await apiJson('/api/admin/credits/' + userId + '/adjust', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ operation: operation, amount: amount, reason: reason })
+        });
+        document.getElementById('creditAdjustModal').hidden = true;
+        showToast('success', 'Identification Credits adjusted and logged.');
+        await loadCreditsView();
+      } catch (err) {
+        showToast('error', err.message || 'Adjustment failed.');
+      }
+    });
+  }
+
+  const creditLimitForm = document.getElementById('creditLimitForm');
+  if (creditLimitForm) {
+    creditLimitForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const userId = document.getElementById('limitModalUserId').value;
+      const rawVal = document.getElementById('limitValueInput').value.trim();
+      const applyNow = document.getElementById('limitApplyNowCheck').checked;
+      const reason = document.getElementById('limitReasonInput').value.trim();
+
+      try {
+        await apiJson('/api/admin/credits/' + userId + '/limit', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            weekly_credit_limit: rawVal === '' ? null : Number(rawVal),
+            apply_immediately: applyNow,
+            reason: reason
+          })
+        });
+        document.getElementById('creditLimitModal').hidden = true;
+        showToast('success', 'User weekly credit limit updated.');
+        await loadCreditsView();
+      } catch (err) {
+        showToast('error', err.message || 'Failed to update weekly limit.');
+      }
+    });
+  }
+
+  const globalLimitForm = document.getElementById('globalLimitForm');
+  if (globalLimitForm) {
+    globalLimitForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const val = Number(document.getElementById('globalDefaultLimitInput').value);
+      try {
+        await apiJson('/api/admin/settings', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ default_weekly_credits: val })
+        });
+        showToast('success', 'Global default weekly limit updated to ' + val + '.');
+        await loadCreditsView();
+      } catch (err) {
+        showToast('error', err.message || 'Failed to update default limit.');
+      }
+    });
+  }
+
+  const resetAllCreditsBtn = document.getElementById('resetAllCreditsBtn');
+  if (resetAllCreditsBtn) {
+    resetAllCreditsBtn.addEventListener('click', function () {
+      openConfirm(
+        'Reset All Weekly Credits',
+        'This resets every user to their assigned weekly limit and expires temporary bonus credits and unused credits.',
+        'Reset All Users',
+        async function () {
+          try {
+            const res = await apiJson('/api/admin/credits/reset-all', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ reason: 'Admin-triggered weekly credit reset' })
+            });
+            showToast('success', res.message || 'Weekly reset complete.');
+            await loadCreditsView();
+          } catch (err) {
+            showToast('error', err.message || 'Reset failed.');
+          }
+        }
+      );
+    });
+  }
+
+  const creditsSearchInput = document.getElementById('creditsSearchInput');
+  const creditsFilterSelect = document.getElementById('creditsFilterSelect');
+  if (creditsSearchInput) creditsSearchInput.addEventListener('input', loadCreditsView);
+  if (creditsFilterSelect) creditsFilterSelect.addEventListener('change', loadCreditsView);
 })();
