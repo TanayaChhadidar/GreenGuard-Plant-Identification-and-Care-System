@@ -662,4 +662,295 @@
   const creditsFilterSelect = document.getElementById('creditsFilterSelect');
   if (creditsSearchInput) creditsSearchInput.addEventListener('input', loadCreditsView);
   if (creditsFilterSelect) creditsFilterSelect.addEventListener('change', loadCreditsView);
+
+  // ---------------------------------------------------------------------------
+  // 3. Users & Status
+  // ---------------------------------------------------------------------------
+  async function loadUsersView() {
+    const tbody = document.getElementById('usersDirectoryTableBody');
+    renderEmptyRow(tbody, 7, 'Loading users...');
+    try {
+      const data = await apiJson('/api/admin/credits');
+      const users = Array.isArray(data.users) ? data.users : [];
+      document.getElementById('usersListPill').textContent = users.length + ' users';
+
+      if (users.length === 0) {
+        renderEmptyRow(tbody, 7, 'No registered users found.');
+        return;
+      }
+
+      tbody.innerHTML = '';
+      users.forEach(function (user) {
+        const c = user.credits || {};
+        const tr = document.createElement('tr');
+        tr.appendChild(createCell(user.id, 'activity-table__id'));
+        tr.appendChild(createCell(user.name + ' (' + user.email + ')', 'activity-table__name'));
+        tr.appendChild(createCell(user.phone || 'â€”'));
+
+        const roleTd = document.createElement('td');
+        roleTd.appendChild(
+          createPill(user.role, 'role-pill role-pill--' + (user.role === 'admin' ? 'admin' : 'user'))
+        );
+        tr.appendChild(roleTd);
+
+        const isSuspended = c.account_status === 'suspended';
+        const statusTd = document.createElement('td');
+        statusTd.appendChild(
+          createPill(
+            c.account_status || 'active',
+            'status-pill ' + (isSuspended ? 'status-pill--offline' : 'status-pill--online')
+          )
+        );
+        tr.appendChild(statusTd);
+
+        tr.appendChild(createCell((c.remaining || 0) + ' / ' + (c.weekly_limit || 10)));
+
+        const actTd = document.createElement('td');
+        actTd.className = 'activity-card__actions';
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'admin-action-btn admin-action-btn--sm';
+        toggleBtn.textContent = isSuspended ? 'Activate' : 'Suspend';
+        toggleBtn.addEventListener('click', function () {
+          const nextStatus = isSuspended ? 'active' : 'suspended';
+          openConfirm(
+            (isSuspended ? 'Activate' : 'Suspend') + ' User',
+            'Change status for ' + user.email + ' to ' + nextStatus + '?',
+            isSuspended ? 'Activate' : 'Suspend',
+            async function () {
+              try {
+                await apiJson('/api/admin/users/' + user.id + '/status', {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ account_status: nextStatus })
+                });
+                showToast('success', 'Updated ' + user.email + ' to ' + nextStatus + '.');
+                await loadUsersView();
+              } catch (err) {
+                showToast('error', err.message || 'Status update failed.');
+              }
+            }
+          );
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'admin-action-btn admin-action-btn--sm admin-action-btn--danger';
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', function () {
+          openConfirm(
+            'Delete User',
+            'Permanently delete ' + user.email + ' and their associated records?',
+            'Delete User',
+            async function () {
+              try {
+                await apiJson('/api/admin/records/user/' + user.id, { method: 'DELETE' });
+                showToast('success', 'User deleted.');
+                await loadUsersView();
+              } catch (err) {
+                showToast('error', err.message || 'Delete failed.');
+              }
+            }
+          );
+        });
+
+        actTd.appendChild(toggleBtn);
+        actTd.appendChild(delBtn);
+        tr.appendChild(actTd);
+        tbody.appendChild(tr);
+      });
+    } catch (err) {
+      renderEmptyRow(tbody, 7, err.message || 'Failed to load users.');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. Catalog & Care Management
+  // ---------------------------------------------------------------------------
+  async function loadCatalogView() {
+    const spBody = document.getElementById('speciesTableBody');
+    const disBody = document.getElementById('diseasesCatalogTableBody');
+    renderEmptyRow(spBody, 6, 'Loading species...');
+    renderEmptyRow(disBody, 6, 'Loading disease records...');
+
+    try {
+      const [spData, histData] = await Promise.all([
+        apiJson('/api/admin/plants'),
+        apiJson('/api/admin/history')
+      ]);
+
+      const species = Array.isArray(spData.plants) ? spData.plants : [];
+      document.getElementById('speciesPill').textContent = species.length + ' species';
+
+      if (species.length === 0) {
+        renderEmptyRow(spBody, 6, 'No plant species cataloged yet.');
+      } else {
+        spBody.innerHTML = '';
+        species.forEach(function (plant) {
+          const tr = document.createElement('tr');
+          tr.appendChild(createCell(plant.id, 'activity-table__id'));
+          tr.appendChild(createCell(plant.scientific_name, 'activity-table__name'));
+          tr.appendChild(createCell(plant.common_name || 'â€”'));
+          tr.appendChild(createCell(plant.family || 'â€”'));
+          tr.appendChild(createCell(plant.care_guideline ? 'Configured' : 'Default'));
+
+          const actTd = document.createElement('td');
+          actTd.className = 'activity-card__actions';
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'admin-action-btn admin-action-btn--sm';
+          editBtn.textContent = 'Edit / Care';
+          editBtn.addEventListener('click', function () {
+            openSpeciesCareModal(plant);
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'admin-action-btn admin-action-btn--sm admin-action-btn--danger';
+          delBtn.textContent = 'Delete';
+          delBtn.addEventListener('click', function () {
+            openConfirm(
+              'Delete Species',
+              'Delete ' + plant.scientific_name + ' from the species catalog?',
+              'Delete',
+              async function () {
+                try {
+                  await apiJson('/api/admin/plants/' + plant.id, { method: 'DELETE' });
+                  showToast('success', 'Species deleted.');
+                  await loadCatalogView();
+                } catch (err) {
+                  showToast('error', err.message || 'Could not delete species.');
+                }
+              }
+            );
+          });
+
+          actTd.appendChild(editBtn);
+          actTd.appendChild(delBtn);
+          tr.appendChild(actTd);
+          spBody.appendChild(tr);
+        });
+      }
+
+      const diagnoses = Array.isArray(histData.diagnoses) ? histData.diagnoses : [];
+      document.getElementById('diseasesCatalogPill').textContent = diagnoses.length + ' records';
+      if (diagnoses.length === 0) {
+        renderEmptyRow(disBody, 6, 'No disease diagnosis records yet.');
+      } else {
+        disBody.innerHTML = '';
+        diagnoses.forEach(function (diag) {
+          const tr = document.createElement('tr');
+          tr.appendChild(createCell(diag.id, 'activity-table__id'));
+          tr.appendChild(createCell(diag.disease_name, 'activity-table__name'));
+          tr.appendChild(createCell((diag.crop_name || 'Crop') + ' (' + diag.crop_health + ')'));
+          tr.appendChild(createCell(diag.risk_level || 'â€”'));
+          tr.appendChild(
+            createCell(diag.confidence != null ? Number(diag.confidence).toFixed(1) + '%' : 'â€”')
+          );
+          const actTd = document.createElement('td');
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'admin-action-btn admin-action-btn--sm admin-action-btn--danger';
+          delBtn.textContent = 'Delete';
+          delBtn.addEventListener('click', function () {
+            openConfirm(
+              'Delete Disease Record',
+              'Delete diagnosis #' + diag.id + ' (' + diag.disease_name + ')?',
+              'Delete',
+              async function () {
+                try {
+                  await apiJson('/api/admin/diseases/' + diag.id, { method: 'DELETE' });
+                  showToast('success', 'Disease diagnosis deleted.');
+                  await loadCatalogView();
+                } catch (err) {
+                  showToast('error', err.message || 'Delete failed.');
+                }
+              }
+            );
+          });
+          actTd.appendChild(delBtn);
+          tr.appendChild(actTd);
+          disBody.appendChild(tr);
+        });
+      }
+    } catch (err) {
+      renderEmptyRow(spBody, 6, err.message || 'Failed to load catalog.');
+    }
+  }
+
+  function openSpeciesCareModal(plant) {
+    const cg = (plant && plant.care_guideline) || {};
+    document.getElementById('speciesModalPlantId').value = plant ? String(plant.id) : '';
+    document.getElementById('spSciInput').value = plant ? plant.scientific_name || '' : '';
+    document.getElementById('spCommonInput').value = plant ? plant.common_name || '' : '';
+    document.getElementById('spFamilyInput').value = plant ? plant.family || '' : '';
+    document.getElementById('spWaterInput').value = cg.watering_frequency || '';
+    document.getElementById('spSunInput').value = cg.sunlight || '';
+    document.getElementById('spSoilInput').value = cg.soil_type || '';
+    document.getElementById('spNotesInput').value = cg.notes || '';
+    document.getElementById('speciesCareModal').hidden = false;
+  }
+
+  const openAddSpeciesBtn = document.getElementById('openAddSpeciesBtn');
+  if (openAddSpeciesBtn) {
+    openAddSpeciesBtn.addEventListener('click', function () {
+      openSpeciesCareModal(null);
+    });
+  }
+
+  const speciesModalCancelBtn = document.getElementById('speciesModalCancelBtn');
+  if (speciesModalCancelBtn) {
+    speciesModalCancelBtn.addEventListener('click', function () {
+      document.getElementById('speciesCareModal').hidden = true;
+    });
+  }
+
+  const speciesCareForm = document.getElementById('speciesCareForm');
+  if (speciesCareForm) {
+    speciesCareForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const existingId = document.getElementById('speciesModalPlantId').value;
+      const plantPayload = {
+        scientific_name: document.getElementById('spSciInput').value.trim(),
+        common_name: document.getElementById('spCommonInput').value.trim(),
+        family: document.getElementById('spFamilyInput').value.trim()
+      };
+      const carePayload = {
+        watering_frequency: document.getElementById('spWaterInput').value.trim(),
+        sunlight: document.getElementById('spSunInput').value.trim(),
+        soil_type: document.getElementById('spSoilInput').value.trim(),
+        notes: document.getElementById('spNotesInput').value.trim()
+      };
+
+      try {
+        let plantId = existingId;
+        if (existingId) {
+          await apiJson('/api/admin/plants/' + existingId, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(plantPayload)
+          });
+        } else {
+          const created = await apiJson('/api/admin/plants', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(plantPayload)
+          });
+          plantId = created.plant.id;
+        }
+        await apiJson('/api/admin/plants/' + plantId + '/care', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(carePayload)
+        });
+        document.getElementById('speciesCareModal').hidden = true;
+        showToast('success', 'Species and care guideline saved.');
+        await loadCatalogView();
+      } catch (err) {
+        showToast('error', err.message || 'Could not save species.');
+      }
+    });
+  }
+
 })();
