@@ -36,8 +36,9 @@ GreenGuard (Plant World) is a full-stack plant identification, crop disease dete
 ├── tests/                   # Automated pytest suite
 ├── .env.example             # Environment variable template
 ├── render.yaml              # Render Blueprint (Flask + Gunicorn + Supabase env vars)
-├── requirements.txt         # Pinned Python dependencies
-└── SETUP.md                 # Step-by-step Supabase setup & full codebase walkthrough
+├── requirements.txt         # Direct Python dependencies
+├── requirements.lock        # Fully locked transitive dependency versions
+└── docs/SETUP.md            # Step-by-step Supabase setup & full codebase walkthrough
 ```
 
 ---
@@ -74,7 +75,7 @@ Full SQL DDL and private Storage bucket policies are provided in [docs/supabase_
    ```
    Check `http://127.0.0.1:5000/health/db` to confirm PostgreSQL connectivity.
 
-For detailed setup, Render deployment, and troubleshooting instructions, see **[SETUP.md](SETUP.md)**.
+For detailed setup, Render deployment, and troubleshooting instructions, see **[docs/SETUP.md](docs/SETUP.md)**.
 
 ---
 
@@ -89,7 +90,7 @@ pytest -v
 
 ## 📚 Additional Documentation
 
-- [Complete Setup & Code Walkthrough](SETUP.md)
+- [Complete Setup & Code Walkthrough](docs/SETUP.md)
 - [Supabase SQL Schema & Bucket Policies](docs/supabase_schema.sql)
 - [System Architecture](docs/architecture.md)
 - [Backend API Reference](docs/api.md)
