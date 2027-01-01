@@ -49,19 +49,25 @@ def verify_auth_token(token):
     except (BadSignature, SignatureExpired):
         return None
     user_id = payload.get("uid")
-    if not user_id:
+    try:
+        uid_int = int(user_id)
+    except (TypeError, ValueError):
         return None
-    return db.session.get(User, int(user_id))
+    if uid_int <= 0:
+        return None
+    return db.session.get(User, uid_int)
 
 
 def get_authenticated_user():
-    """Return the authenticated User from Bearer token or Flask-Login session."""
+    """Return the authenticated User from Bearer token or Flask-Login session.
+
+    When an explicit ``Authorization: Bearer`` header is present, never fall
+    back to a session cookie if that token is invalid or expired.
+    """
     auth_header = request.headers.get("Authorization", "").strip()
     if auth_header.lower().startswith("bearer "):
         token = auth_header[7:].strip()
-        user = verify_auth_token(token)
-        if user is not None:
-            return user
+        return verify_auth_token(token)
 
     if current_user and getattr(current_user, "is_authenticated", False):
         return current_user
@@ -113,8 +119,12 @@ def serialize_user(user, profile_image_url=None):
         "role": user.role,
         "account_status": (getattr(user, "account_status", None) or "active").lower(),
         "weekly_credit_limit": getattr(user, "weekly_credit_limit", None),
-        "credits_remaining": max(0, int(getattr(user, "credits_remaining", 10) or 0)),
-        "bonus_credits": max(0, int(getattr(user, "bonus_credits", 0) or 0)),
+        "credits_remaining": (
+            10
+            if getattr(user, "credits_remaining", None) is None
+            else max(0, int(user.credits_remaining))
+        ),
+        "bonus_credits": max(0, int(getattr(user, "bonus_credits", None) or 0)),
         "profile_image_url": profile_image_url,
         "last_login_at": user.last_login_at.isoformat() if user.last_login_at else None,
         "created_at": user.created_at.isoformat() if user.created_at else None,
