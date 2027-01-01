@@ -418,3 +418,48 @@
     gap: 20px;
   }
 }
+
+@media (max-width: 520px) {
+  .btn-add-reminder {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .reminder-card {
+    padding: 14px 16px;
+  }
+
+  .reminder-card__main {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .reminder-card__right {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    width: 100%;
+    padding-top: 8px;
+    border-top: 1px solid rgba(20, 40, 29, 0.08);
+  }
+
+  .reminder-check-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .reminder-action-btn {
+    min-height: 34px;
+    padding: 6px 12px;
+  }
+
+  .reminder-tab {
+    min-height: 36px;
+    padding: 6px 12px;
+  }
+
+  .add-reminder-card {
+    padding: 20px 16px;
+  }
+}
