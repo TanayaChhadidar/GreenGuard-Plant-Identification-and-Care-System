@@ -10,11 +10,6 @@ PERENUAL_LIST_URL = "https://perenual.com/api/v2/species-list"
 PERENUAL_DETAIL_URL = "https://perenual.com/api/v2/species/details/{species_id}"
 REQUEST_HEADERS = {"User-Agent": "GreenGuard-PlantCare/1.0"}
 
-CARE_SECTION_RE = re.compile(
-    r"==+\s*(?:Cultivation|Indoor cultivation|Care|Growing|Horticulture|Ecology|Habitat)\s*==+",
-    re.IGNORECASE,
-)
-
 TOPIC_PATTERNS = {
     "watering_frequency": re.compile(
         r"\b(water(?:ing|ed)?|moist(?:ure)?|drought|dry out|irrigate)\b", re.IGNORECASE
@@ -139,7 +134,8 @@ def _condense_care_clause(field, sentence):
             re.IGNORECASE,
         )
         if mix_match and len(clean) > 85:
-            return _truncate(mix_match.group(0).lstrip("containing "), 85)
+            phrase = re.sub(r"^containing\s+", "", mix_match.group(0), flags=re.IGNORECASE)
+            return _truncate(phrase, 85)
     return _truncate(clean, 95)
 
 
@@ -184,6 +180,8 @@ def _fetch_from_perenual(query):
         temp = None
         if isinstance(hardiness, dict) and (hardiness.get("min") or hardiness.get("max")):
             temp = f"USDA zones {hardiness.get('min', '?')}–{hardiness.get('max', '?')}"
+        raw_notes = d.get("care-guides") or d.get("pruning_count")
+        notes = raw_notes if isinstance(raw_notes, str) else None
         return {
             "description": _first_sentence(d.get("description"), 200),
             "watering_frequency": _truncate(d.get("watering"), 95),
@@ -192,7 +190,7 @@ def _fetch_from_perenual(query):
             "temperature_range": _truncate(temp, 95),
             "humidity": None,
             "fertilizing_schedule": None,
-            "notes": _truncate(d.get("care-guides") or d.get("pruning_count"), 280),
+            "notes": _truncate(notes, 280),
         }
     except Exception:
         return {}
@@ -317,7 +315,7 @@ def enrich_plant_care(plant, db_session=None, CareGuidelineModel=None):
         return False
 
     changed = False
-    if info.get("description") and (not plant.description or not has_care_data):
+    if info.get("description") and not plant.description:
         plant.description = info["description"]
         changed = True
 
