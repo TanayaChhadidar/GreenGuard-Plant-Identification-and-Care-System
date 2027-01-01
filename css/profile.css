@@ -171,4 +171,23 @@
   .profile-form__row {
     grid-template-columns: 1fr;
   }
+
+  .profile-summary-card,
+  .profile-form-card,
+  .profile-guest-card {
+    padding: 20px 16px;
+  }
+
+  .profile-meta-row {
+    flex-wrap: wrap;
+  }
+
+  .profile-save-btn,
+  .profile-cta-btn,
+  .profile-guest-card__actions .btn-outline {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    justify-content: center;
+  }
 }

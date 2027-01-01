@@ -313,7 +313,36 @@
 }
 
 @media (max-width: 640px) {
-  .contact-form__row,
+  .contact-form__row {
+    grid-template-columns: 1fr;
+  }
+
+  .stats-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .about-hero,
+  .about-story-card,
+  .about-stats-card,
+  .contact-info-card,
+  .contact-form-card {
+    padding: 20px 18px;
+  }
+
+  .about-hero__cta {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .contact-info__footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 380px) {
   .stats-row {
     grid-template-columns: 1fr;
   }

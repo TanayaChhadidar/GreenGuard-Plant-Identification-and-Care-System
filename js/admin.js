@@ -1357,5 +1357,40 @@
     adminWelcomeTitle.textContent = 'Welcome, ' + currentUser.name;
   }
 
+  function applyResponsiveTableLabels(table) {
+    const headers = Array.from(table.querySelectorAll('thead th')).map(function (th) {
+      return th.textContent.trim();
+    });
+    table.querySelectorAll('tbody tr').forEach(function (tr) {
+      Array.from(tr.children).forEach(function (td, idx) {
+        if (td.tagName === 'TD' && !td.classList.contains('activity-table__empty') && headers[idx]) {
+          td.setAttribute('data-label', headers[idx]);
+        }
+      });
+    });
+  }
+
+  document.querySelectorAll('.activity-table').forEach(function (table) {
+    applyResponsiveTableLabels(table);
+    const tbody = table.querySelector('tbody');
+    if (tbody && window.MutationObserver) {
+      const observer = new MutationObserver(function () {
+        applyResponsiveTableLabels(table);
+      });
+      observer.observe(tbody, { childList: true });
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    document.querySelectorAll('.admin-modal').forEach(function (m) {
+      if (!m.hidden) m.hidden = true;
+    });
+    if (adminSidebar && adminSidebar.classList.contains('is-open')) {
+      adminSidebar.classList.remove('is-open');
+      if (adminSidebarToggle) adminSidebarToggle.setAttribute('aria-expanded', 'false');
+    }
+  });
+
   activateView((window.location.hash || '#dashboard').replace('#', '') || 'dashboard');
 })();

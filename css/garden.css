@@ -436,9 +436,17 @@
 }
 
 /* Responsive Breakpoints */
+@media (hover: none) {
+  .plant-card:hover {
+    transform: none;
+    box-shadow: var(--shadow-card);
+  }
+}
+
 @media (max-width: 1024px) {
   .plant-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
   }
 
   .garden-footer__top {
@@ -447,17 +455,70 @@
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .garden-hero {
     flex-direction: column;
     align-items: flex-start;
     padding: 20px;
+    gap: 14px;
   }
 
-  .plant-grid,
-  .guides-grid,
+  .plant-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .guides-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .garden-section-head {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .garden-footer__inner {
+    padding: 28px 16px 18px;
+  }
+}
+
+@media (max-width: 520px) {
+  .plant-card {
+    padding: 8px 8px 12px;
+    border-radius: 14px;
+  }
+
+  .plant-card__body {
+    padding: 0 4px;
+  }
+
+  .plant-card__name {
+    font-size: 0.95rem;
+  }
+
+  .plant-card__meta {
+    font-size: 0.72rem;
+    margin-bottom: 8px;
+  }
+
+  .garden-card__actions {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .garden-card__remove {
+    min-height: 32px;
+    padding: 0 10px;
+  }
+
+  .guide-card {
+    padding: 18px 16px;
+  }
+
   .garden-footer__top {
     grid-template-columns: 1fr;
+    gap: 22px;
   }
 
   .newsletter-form {
@@ -465,8 +526,23 @@
     align-items: stretch;
   }
 
+  .newsletter-input,
+  .newsletter-btn {
+    min-height: 44px;
+  }
+
   .garden-footer__bottom {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+@media (max-width: 360px) {
+  .plant-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .garden-hero {
+    padding: 16px;
   }
 }

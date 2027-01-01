@@ -3,7 +3,7 @@
 import csv
 import io
 from collections import Counter
-from datetime import timedelta
+from datetime import timedelta, timezone
 
 from flask import Blueprint, Response, current_app, g, jsonify, request
 from sqlalchemy import func
@@ -79,9 +79,25 @@ def _sanitize_csv_cell(value):
     if value is None:
         return ""
     text_val = str(value)
-    if text_val and text_val[0] in {"=", "+", "-", "@"}:
+    if text_val and text_val[0] in {"=", "+", "-", "@", "\t", "\r"}:
         return "'" + text_val
     return text_val
+
+
+def _parse_bool(value, default=False):
+    """Safely parse JSON/form booleans so strings like 'false' evaluate to False."""
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return default
+    if isinstance(value, (int, float)):
+        return bool(value)
+    text_val = str(value).strip().lower()
+    if text_val in {"true", "1", "yes", "on"}:
+        return True
+    if text_val in {"false", "0", "no", "off", ""}:
+        return False
+    return default
 
 
 def _serialize_transaction(tx, user_map=None):
@@ -159,7 +175,7 @@ def get_admin_analytics():
 
     window_start_utc = (now_ist - timedelta(days=6)).replace(
         hour=0, minute=0, second=0, microsecond=0
-    ).astimezone(utcnow().tzinfo)
+    ).astimezone(timezone.utc)
 
     deduction_txs = CreditTransaction.query.filter(
         CreditTransaction.status == "committed",
@@ -169,7 +185,7 @@ def get_admin_analytics():
     for tx in deduction_txs:
         tx_dt = tx.created_at
         if tx_dt.tzinfo is None:
-            tx_dt = tx_dt.replace(tzinfo=utcnow().tzinfo)
+            tx_dt = tx_dt.replace(tzinfo=timezone.utc)
         day_key = tx_dt.astimezone(IST_TZ).date().isoformat()
         qty = abs(int(tx.amount or 0))
         weekly_used_total += qty
@@ -566,9 +582,14 @@ def admin_plant_detail(plant_id):
         if field in payload:
             setattr(plant, field, str(payload.get(field) or "").strip() or None)
     if "scientific_name" in payload:
-        new_sci = str(payload.get("scientific_name") or "").strip()
+        new_sci = str(payload.get("scientific_name") or "").strip()[:255]
         if not new_sci:
             return jsonify({"error": "scientific_name cannot be empty."}), 400
+        conflict = Plant.query.filter(
+            Plant.scientific_name == new_sci, Plant.id != plant.id
+        ).first()
+        if conflict is not None:
+            return jsonify({"error": "A plant species with this scientific name already exists."}), 409
         plant.scientific_name = new_sci
 
     record_admin_audit(
@@ -639,8 +660,7 @@ def admin_disease_detail(diag_id):
         return jsonify({"error": "Disease diagnosis not found."}), 404
 
     if request.method == "DELETE":
-        if diag.image_path:
-            delete_image(diag.image_path, local_root=current_app.static_folder)
+        img_to_delete = diag.image_path
         db.session.delete(diag)
         record_admin_audit(
             admin_id=g.current_user.id,
@@ -650,6 +670,8 @@ def admin_disease_detail(diag_id):
             commit=False,
         )
         db.session.commit()
+        if img_to_delete:
+            delete_image(img_to_delete, local_root=current_app.static_folder)
         return jsonify({"message": "Disease record deleted."}), 200
 
     payload = request.get_json(silent=True) or {}
@@ -778,7 +800,7 @@ def admin_announcements():
     title = str(payload.get("title") or "").strip()
     message = str(payload.get("message") or "").strip()
     level = str(payload.get("level") or "info").strip().lower()
-    is_active = bool(payload.get("is_active", True))
+    is_active = _parse_bool(payload.get("is_active"), default=True)
 
     if len(title) < 2 or len(message) < 3:
         return jsonify({"error": "Title and message are required."}), 400
@@ -843,7 +865,7 @@ def admin_announcement_detail(ann_id):
             return jsonify({"error": "Level must be info, warning, or maintenance."}), 400
         ann.level = level
     if "is_active" in payload:
-        ann.is_active = bool(payload.get("is_active"))
+        ann.is_active = _parse_bool(payload.get("is_active"), default=ann.is_active)
 
     record_admin_audit(
         admin_id=g.current_user.id,
@@ -916,7 +938,7 @@ def admin_settings():
         settings.default_weekly_credits = new_default
 
     if "maintenance_mode" in payload:
-        new_mode = bool(payload.get("maintenance_mode"))
+        new_mode = _parse_bool(payload.get("maintenance_mode"), default=settings.maintenance_mode)
         changes["maintenance_mode"] = {"from": settings.maintenance_mode, "to": new_mode}
         settings.maintenance_mode = new_mode
 
@@ -973,7 +995,7 @@ def admin_export_csv(report_type):
             ])
     elif report_type == "credits":
         writer.writerow(["ID", "User ID", "Action", "Service", "Amount", "Bucket", "Balance After", "Status", "Reason", "Created At"])
-        for tx in CreditTransaction.query.order_by(CreditTransaction.created_at.desc()).limit(1000).all():
+        for tx in CreditTransaction.query.order_by(CreditTransaction.created_at.desc(), CreditTransaction.id.desc()).limit(1000).all():
             writer.writerow([
                 tx.id,
                 tx.user_id,
@@ -1014,7 +1036,7 @@ def admin_export_csv(report_type):
             ])
     elif report_type == "api_usage":
         writer.writerow(["ID", "User ID", "Endpoint", "Provider", "HTTP Status", "Success", "Credit Deducted", "Latency ms", "Error", "Created At"])
-        for log in ApiUsageLog.query.order_by(ApiUsageLog.created_at.desc()).limit(1000).all():
+        for log in ApiUsageLog.query.order_by(ApiUsageLog.created_at.desc(), ApiUsageLog.id.desc()).limit(1000).all():
             writer.writerow([
                 log.id,
                 log.user_id or "",
@@ -1029,7 +1051,7 @@ def admin_export_csv(report_type):
             ])
     elif report_type == "audit_logs":
         writer.writerow(["ID", "Admin ID", "Action", "Target Type", "Target ID", "Details", "Created At"])
-        for a in AdminAuditLog.query.order_by(AdminAuditLog.created_at.desc()).limit(1000).all():
+        for a in AdminAuditLog.query.order_by(AdminAuditLog.created_at.desc(), AdminAuditLog.id.desc()).limit(1000).all():
             writer.writerow([
                 a.id,
                 a.admin_id or "",

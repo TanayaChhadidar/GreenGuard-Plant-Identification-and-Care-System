@@ -9,39 +9,9 @@ import requests
 from flask import Flask, g, jsonify, request, send_from_directory
 from flask_cors import CORS
 from flask_login import LoginManager
+from sqlalchemy.exc import IntegrityError
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ENV_FILE = os.path.join(ROOT_DIR, ".env")
-
-
-def _load_local_env(env_path):
-    """Load key=value pairs from root .env into os.environ for unset/empty variables."""
-    parsed_items = {}
-    try:
-        from dotenv import dotenv_values
-
-        parsed_items = {k: v for k, v in dotenv_values(env_path).items() if k and v is not None}
-    except ImportError:
-        if not os.path.isfile(env_path):
-            return
-        with open(env_path, "r", encoding="utf-8") as handle:
-            for raw_line in handle:
-                line = raw_line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                key, val = line.split("=", 1)
-                key = key.strip()
-                val = val.strip().strip('"').strip("'")
-                if key:
-                    parsed_items[key] = val
-
-    for key, val in parsed_items.items():
-        if not os.environ.get(key):
-            os.environ[key] = val
-
-
-if not os.environ.get("PYTEST_CURRENT_TEST"):
-    _load_local_env(ENV_FILE)
 
 try:
     from backend.admin_routes import admin_bp
@@ -60,12 +30,15 @@ try:
         build_engine_options,
         check_database_connection,
         ensure_schema_columns,
+        is_production_environment,
+        load_project_env,
         register_db_error_handlers,
     )
     from backend.modules import DiseaseDiagnosis, Reminder, SavedPlant, ScannedPlant, User, db
     from backend.storage import (
         BUCKET_DIAGNOSES,
         BUCKET_IDENTIFICATIONS,
+        delete_image,
         resolve_image_url,
         upload_image,
     )
@@ -86,15 +59,21 @@ except ImportError:
         build_engine_options,
         check_database_connection,
         ensure_schema_columns,
+        is_production_environment,
+        load_project_env,
         register_db_error_handlers,
     )
     from modules import DiseaseDiagnosis, Reminder, SavedPlant, ScannedPlant, User, db
     from storage import (
         BUCKET_DIAGNOSES,
         BUCKET_IDENTIFICATIONS,
+        delete_image,
         resolve_image_url,
         upload_image,
     )
+
+if not os.environ.get("PYTEST_CURRENT_TEST"):
+    load_project_env(root_dir=ROOT_DIR)
 
 # -----------------------------
 # CONFIGURATION
@@ -130,15 +109,22 @@ _raw_origins = os.environ.get("FRONTEND_ORIGINS", DEFAULT_FRONTEND_ORIGINS)
 ALLOWED_ORIGINS = [origin.strip() for origin in _raw_origins.split(",") if origin.strip()]
 
 app = Flask(__name__, static_folder=ROOT_DIR, static_url_path="")
-app.secret_key = (
-    os.environ.get("SECRET_KEY")
-    or os.environ.get("FLASK_SECRET_KEY")
-    or os.urandom(24).hex()
-)
+_configured_secret = os.environ.get("SECRET_KEY") or os.environ.get("FLASK_SECRET_KEY")
+if not _configured_secret and is_production_environment() and not os.environ.get("PYTEST_CURRENT_TEST"):
+    print(
+        "Warning: SECRET_KEY is not set in production; tokens will be invalidated on restart or across workers."
+    )
+app.secret_key = _configured_secret or os.urandom(24).hex()
+app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024  # 50 MB max request body
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 if os.environ.get("RENDER") or os.environ.get("FLASK_ENV") == "production":
     app.config["SESSION_COOKIE_SAMESITE"] = "None"
     app.config["SESSION_COOKIE_SECURE"] = True
+
+
+@app.errorhandler(413)
+def handle_request_too_large(_exc):
+    return jsonify({"error": "Uploaded payload exceeds the 50 MB limit."}), 413
 
 CORS(
     app,
@@ -240,7 +226,11 @@ login_manager.init_app(app)
 
 @login_manager.user_loader
 def load_user(user_id):
-    return db.session.get(User, int(user_id))
+    try:
+        uid = int(user_id)
+    except (TypeError, ValueError):
+        return None
+    return db.session.get(User, uid)
 
 
 # -----------------------------
@@ -303,8 +293,8 @@ def _prepare_plantnet_image(image_bytes, filename, mimetype):
         ) from exc
 
 
-def _begin_metered_ai_request(current_user, service, endpoint, provider):
-    """Enforce maintenance mode, account status, and atomic 1-credit reservation."""
+def _check_maintenance_mode(current_user, endpoint, provider):
+    """Return a 503 response tuple if maintenance mode blocks non-admin access."""
     settings = get_system_settings()
     is_admin = bool(current_user and (current_user.role or "").lower() == "admin")
     if settings.maintenance_mode and not is_admin:
@@ -318,14 +308,23 @@ def _begin_metered_ai_request(current_user, service, endpoint, provider):
             0,
             settings.maintenance_message,
         )
-        return None, (
+        return (
             jsonify({"error": settings.maintenance_message, "maintenance_mode": True}),
             503,
         )
+    return None
+
+
+def _begin_metered_ai_request(current_user, service, endpoint, provider):
+    """Enforce maintenance mode, account status, and atomic 1-credit reservation."""
+    maint_error = _check_maintenance_mode(current_user, endpoint, provider)
+    if maint_error is not None:
+        return None, maint_error
 
     if current_user is None:
         return None, None
 
+    settings = get_system_settings()
     tx_id, err_code = reserve_credit(current_user.id, service)
     if err_code == "suspended":
         msg = "Your account is suspended. Please contact an administrator."
@@ -356,6 +355,7 @@ def _fail_metered_ai_request(
     current_user, tx_id, endpoint, provider, status_code, message, start_ts
 ):
     """Release reserved credit on failure, log telemetry, and build JSON error response."""
+    db.session.rollback()
     if tx_id:
         release_credit_reservation(tx_id, reason=message)
     latency_ms = int((time.monotonic() - start_ts) * 1000)
@@ -380,19 +380,9 @@ def _fail_metered_ai_request(
 def identify_plant():
     """Identify a plant species from an uploaded image via Pl@ntNet."""
     current = get_authenticated_user()
-    settings = get_system_settings()
-    if settings.maintenance_mode and not (current and (current.role or "").lower() == "admin"):
-        record_api_usage(
-            current.id if current else None,
-            "/identify",
-            "plantnet",
-            503,
-            False,
-            False,
-            0,
-            settings.maintenance_message,
-        )
-        return jsonify({"error": settings.maintenance_message, "maintenance_mode": True}), 503
+    maint_error = _check_maintenance_mode(current, "/identify", "plantnet")
+    if maint_error is not None:
+        return maint_error
 
     if "plant_image" not in request.files:
         return jsonify({"error": "No image file provided"}), 400
@@ -421,6 +411,7 @@ def identify_plant():
 
     start_ts = time.monotonic()
     committed = False
+    stored_image_path = None
     try:
         files = [("images", (filename, upload_bytes, mimetype))]
 
@@ -549,8 +540,18 @@ def identify_plant():
             start_ts,
         )
     except Exception as exc:
+        db.session.rollback()
+        if stored_image_path:
+            delete_image(stored_image_path, local_root=ROOT_DIR)
+        app.logger.exception("Plant identification error: %s", exc)
         return _fail_metered_ai_request(
-            current, tx_id, "/identify", "plantnet", 500, str(exc), start_ts
+            current,
+            tx_id,
+            "/identify",
+            "plantnet",
+            500,
+            "An internal error occurred while identifying the plant.",
+            start_ts,
         )
     finally:
         if tx_id and not committed:
@@ -575,19 +576,9 @@ def _extract_text(value, fallback=""):
 def detect_disease():
     """Analyze a plant or crop image for diseases via Kindwise Crop.health."""
     current = get_authenticated_user()
-    settings = get_system_settings()
-    if settings.maintenance_mode and not (current and (current.role or "").lower() == "admin"):
-        record_api_usage(
-            current.id if current else None,
-            "/detect_disease",
-            "kindwise",
-            503,
-            False,
-            False,
-            0,
-            settings.maintenance_message,
-        )
-        return jsonify({"error": settings.maintenance_message, "maintenance_mode": True}), 503
+    maint_error = _check_maintenance_mode(current, "/detect_disease", "kindwise")
+    if maint_error is not None:
+        return maint_error
 
     uploaded_files = request.files.getlist("image") or request.files.getlist("plant_image")
     if not uploaded_files:
@@ -629,6 +620,7 @@ def detect_disease():
 
     start_ts = time.monotonic()
     committed = False
+    stored_image_path = None
     try:
         response = requests.post(
             crop_health_url,
@@ -844,8 +836,18 @@ def detect_disease():
             start_ts,
         )
     except Exception as exc:
+        db.session.rollback()
+        if stored_image_path:
+            delete_image(stored_image_path, local_root=ROOT_DIR)
+        app.logger.exception("Disease detection error: %s", exc)
         return _fail_metered_ai_request(
-            current, tx_id, "/detect_disease", "kindwise", 500, str(exc), start_ts
+            current,
+            tx_id,
+            "/detect_disease",
+            "kindwise",
+            500,
+            "An internal error occurred while analyzing the image.",
+            start_ts,
         )
     finally:
         if tx_id and not committed:
@@ -864,6 +866,7 @@ def save_plant():
     if "plant_image" not in request.files:
         return jsonify({"error": "No image uploaded"}), 400
 
+    stored_path = None
     try:
         file = request.files["plant_image"]
         image_bytes = file.read()
@@ -881,10 +884,14 @@ def save_plant():
         except ValueError:
             confidence = None
 
-        common_name = request.form.get("common_name")
-        scientific_name = request.form.get("scientific_name") or common_name or "Unknown"
-        family = request.form.get("family")
-        genus = request.form.get("genus")
+        common_name = (request.form.get("common_name") or "").strip() or None
+        scientific_name = (
+            (request.form.get("scientific_name") or "").strip()
+            or common_name
+            or "Unknown"
+        )
+        family = (request.form.get("family") or "").strip() or None
+        genus = (request.form.get("genus") or "").strip() or None
 
         existing = ScannedPlant.query.filter_by(
             scientific_name=scientific_name, user_id=user_id
@@ -910,9 +917,9 @@ def save_plant():
 
         scan = ScannedPlant(
             common_name=common_name,
-            scientific_name=scientific_name,
-            family=family,
-            genus=genus,
+            scientific_name=scientific_name[:255],
+            family=family[:255] if family else None,
+            genus=genus[:255] if genus else None,
             confidence=confidence,
             user_id=user_id,
             plant_id=plant_catalog.id,
@@ -926,7 +933,7 @@ def save_plant():
                 user_id=user_id,
                 plant_id=plant_catalog.id,
                 scanned_plant_id=scan.id,
-                nickname=common_name,
+                nickname=common_name[:120] if common_name else None,
                 confidence=confidence,
                 image_path=stored_path,
             )
@@ -942,9 +949,21 @@ def save_plant():
         })
 
     except ValueError as exc:
+        db.session.rollback()
+        if stored_path:
+            delete_image(stored_path, local_root=ROOT_DIR)
         return jsonify({"error": str(exc)}), 400
+    except IntegrityError:
+        db.session.rollback()
+        if stored_path:
+            delete_image(stored_path, local_root=ROOT_DIR)
+        return jsonify({"message": "Plant already exists"}), 200
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        db.session.rollback()
+        if stored_path:
+            delete_image(stored_path, local_root=ROOT_DIR)
+        app.logger.exception("Error saving plant: %s", exc)
+        return jsonify({"error": "Failed to save plant. Please try again."}), 500
 
 
 # -----------------------------
